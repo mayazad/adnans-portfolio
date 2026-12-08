@@ -185,7 +185,7 @@ export default async function Home() {
           <div>
             <h2>Let&apos;s talk</h2>
             <p id="contact.1">Email is the quickest way to reach me. {profile.reply_time}</p>
-            <a className="big-mail" href={'mailto:' + profile.email}>{profile.email}</a>
+            <a className="big-mail" href={'mailto:' + profile.email}>{profile.email.split('@').map((part, i) => (i ? <span key={i}>@<wbr />{part}</span> : part))}</a>
             <div className="socials">
               {profile.linkedin_url && <a href={profile.linkedin_url}>LinkedIn</a>}
               {profile.github_url && <a href={profile.github_url}>GitHub</a>}

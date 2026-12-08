@@ -21,8 +21,8 @@ export function ThemeToggle() {
       onClick={() => {
         const root = document.documentElement
         root.setAttribute('data-theme', next)
-        // "only light" stops forced dark modes (Samsung Internet) re-darkening the light theme.
-        root.style.colorScheme = next === 'dark' ? 'dark' : 'only light'
+        // "only" stops forced dark modes (Samsung Internet) recolouring either theme.
+        root.style.colorScheme = next === 'dark' ? 'only dark' : 'only light'
         // Match the phone's address bar to the chosen theme, not the system one.
         const bg = getComputedStyle(root).getPropertyValue('--bg').trim()
         if (bg) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bg))

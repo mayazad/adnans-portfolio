@@ -51,8 +51,6 @@ export function Footer({ content }: { content: SiteContent }) {
 
       <div className="wrap footer-bottom">
         <span>© {year} {p.full_name}</span>
-        <span>Last updated {content.updated_label}</span>
-        <span>Built with Next.js, Supabase and Groq</span>
         <a href="#main" className="to-top">Back to top ↑</a>
       </div>
     </footer>
