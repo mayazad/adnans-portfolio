@@ -28,7 +28,7 @@ export default async function PrivacyPage() {
         <li>an anonymous code made from your connection and browser details mixed with a secret that changes every day. It is used only to apply the daily question limit. It cannot be turned back into your IP address, and the same visitor gets a different code each day.</li>
       </ul>
       <p>Your IP address and browser details themselves are not stored. Questions are deleted automatically after 90 days. Answers are also stored on their own, without any link to who asked, so a repeated question can be answered instantly; these are deleted after 30 days.</p>
-      <p>To write an answer, the site sends your question and the relevant text from this site to Groq, which runs the language model. Groq receives the request from this site&apos;s server, not from your browser. Groq handles that data under its own privacy policy.</p>
+      <p>To write an answer, the site sends your question, the last few messages of your conversation with the guide (so follow-up questions make sense), and the relevant text from this site to Groq, which runs the language model. Groq receives the request from this site&apos;s server, not from your browser. Groq handles that data under its own privacy policy.</p>
       <p><strong>Please don&apos;t type personal details into the guide.</strong> It can only answer from what is published here, and anything you type is stored as described above.</p>
 
       <h2>Cookies and tracking</h2>

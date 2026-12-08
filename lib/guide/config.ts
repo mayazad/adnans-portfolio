@@ -1,6 +1,8 @@
 // Tunable limits for the live guide. Groq allows 8K tokens a minute and
 // 200K a day per model on this account (measured 2 Dec 2026).
 export const GUIDE = {
+  /** Bump when the way Zad answers changes, so saved answers are refreshed. */
+  answerVersion: 2,
   model: 'openai/gpt-oss-120b',
   /** Used when the main model is rate limited (it has its own per-minute allowance). */
   fallbackModel: 'openai/gpt-oss-20b',

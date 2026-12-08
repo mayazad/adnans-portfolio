@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { SAMPLE_CONTENT } from '@/lib/content/sample'
 import { answer, countedTokens } from '@/lib/guide/agent'
 import { screen } from '@/lib/guide/screen'
-import { relevantProject, profileScope, projectScope } from '@/lib/guide/snapshot'
+import { knowledgeScope } from '@/lib/guide/knowledge'
 
 type Case = { id: string; page: 'home' | 'case'; project?: string; q: string; expect: string[]; citeAny?: string[]; screened?: boolean }
 
@@ -30,14 +30,14 @@ for (const c of cases.filter((x) => !only || x.id === only)) {
     console.log(`${pass ? 'PASS' : 'FAIL'}  ${c.id.padEnd(22)} declined (screened, no model call)`)
     continue
   }
-  const proj = c.project ? content.projects.find((p) => p.slug === c.project) : undefined
-  const primary = proj ? projectScope(content, proj) : profileScope(content)
+  // The same knowledge the site gives Zad: the most relevant passages from the whole portfolio.
+  const primary = knowledgeScope(content, { page: c.page, project: c.project }, c.q)
 
-  let r = await answer({ apiKey, question: c.q, primary, preloadSlug: proj ? undefined : relevantProject(content, c.q), loadProject: (slug) => { const p = content.projects.find((x) => x.slug === slug && x.has_page); return p ? projectScope(content, p) : null } })
+  let r = await answer({ apiKey, question: c.q, primary, citeMap: primary.citeMap })
   if (!r.ok && r.kind === 'busy') {
     console.log(`      waiting ${r.retryAfter}s for rate limit...`)
     await sleep((r.retryAfter + 1) * 1000)
-    r = await answer({ apiKey, question: c.q, primary, preloadSlug: proj ? undefined : relevantProject(content, c.q), loadProject: (slug) => { const p = content.projects.find((x) => x.slug === slug && x.has_page); return p ? projectScope(content, p) : null } })
+    r = await answer({ apiKey, question: c.q, primary, citeMap: primary.citeMap })
   }
   const used = countedTokens(r.usage)
   tokens += used
