@@ -4,7 +4,8 @@ import { answer, countedTokens } from '@/lib/guide/agent'
 import { GUIDE } from '@/lib/guide/config'
 import { practiceAnswer } from '@/lib/guide/practice'
 import { normalise, screen } from '@/lib/guide/screen'
-import { contentVersion, relevantProject, profileScope, projectScope } from '@/lib/guide/snapshot'
+import { knowledgeScope } from '@/lib/guide/knowledge'
+import { contentVersion } from '@/lib/guide/snapshot'
 import { cachedReply, cacheKey, logRun, storeReply, usage, visitorId } from '@/lib/guide/store'
 import { guideRequestSchema, type GuideReply } from '@/lib/guide/types'
 
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
   const parsed = guideRequestSchema.safeParse(body)
   if (!parsed.success) return Response.json(reply('error', parsed.error.issues[0]?.message ?? 'Invalid question.'), { status: 400 })
   const { q, page, project } = parsed.data
+  const history = parsed.data.history ?? []
 
   const content = await getContent()
   const name = content.profile.full_name.trim().split(/\s+/).pop() ?? 'him'
@@ -40,22 +42,25 @@ export async function POST(request: Request) {
   if (s.kind === 'game') {
     log({ visitor, page, project, question: q, status: 'answered' })
     if (s.game === 'ttt') return Response.json({ ...reply('answered', "Tic-tac-toe? You're on! You're the gold rings, I'm the prisms, and you go first."), actions: [{ label: 'Play tic-tac-toe', kind: 'game', target: 'ttt', primary: true }] })
-    return Response.json({ ...reply('answered', 'Always! Pick a game: Prism Duel, where we take turns firing prisms at a moving board, or tic-tac-toe.'), actions: [{ label: 'Play Prism Duel', kind: 'game', target: 'duel', primary: true }, { label: 'Play tic-tac-toe', kind: 'game', target: 'ttt' }] })
+    if (s.game === 'echo') return Response.json({ ...reply('answered', "Shard Echo it is! I'll light up my crown shards in a sequence, and you copy me. It gets longer every round."), actions: [{ label: 'Play Shard Echo', kind: 'game', target: 'echo', primary: true }] })
+    return Response.json({ ...reply('answered', 'Always! Pick a game: Prism Duel (we take turns firing prisms at a moving board), tic-tac-toe, or Shard Echo (a memory game on my crown).'), actions: [{ label: 'Play Prism Duel', kind: 'game', target: 'duel', primary: true }, { label: 'Play tic-tac-toe', kind: 'game', target: 'ttt' }, { label: 'Play Shard Echo', kind: 'game', target: 'echo' }] })
   }
 
   // 2. Scope for this page.
   const proj = page === 'case' && project ? content.projects.find((p) => p.slug === project && p.has_page) : undefined
   if (s.kind === 'tour' && proj?.tour?.length) return Response.json({ ...reply('tour', ''), blocks: [] })
-  const primary = proj ? projectScope(content, proj) : profileScope(content)
+  // Zad's knowledge: the most relevant passages from the whole portfolio, for any page.
+  const primary = knowledgeScope(content, { page, project: proj?.slug }, q, history)
 
   // 3. No model key: scripted practice answers (only meaningful for the sample content).
   const apiKey = process.env.GROQ_API_KEY
   if (!apiKey) return Response.json(practiceAnswer(parsed.data))
 
   // 4. Answer cache: repeat questions cost nothing.
-  const version = contentVersion(content)
+  const version = `${contentVersion(content)}.v${GUIDE.answerVersion}`
   const key = cacheKey(version, page, proj?.slug, normalise(q))
-  const hit = await cachedReply(key).catch(() => null)
+  // Follow-ups depend on the conversation, so only fresh questions use saved answers.
+  const hit = history.length ? null : await cachedReply(key).catch(() => null)
   if (hit) {
     log({ visitor, page, project, question: q, status: hit.status, cacheHit: true, cites: hit.blocks.flatMap((b) => b.cites) })
     return Response.json({ ...hit, mode: 'cached', trace: ['answered earlier', 'no tokens used'] } satisfies GuideReply)
@@ -73,11 +78,8 @@ export async function POST(request: Request) {
     apiKey,
     question: q,
     primary,
-    preloadSlug: proj ? undefined : relevantProject(content, q),
-    loadProject: (slug) => {
-      const p = content.projects.find((x) => x.slug === slug && x.has_page)
-      return p ? projectScope(content, p) : null
-    },
+    citeMap: primary.citeMap,
+    history,
   })
   const counted = countedTokens(result.usage)
   const base = { visitor, page, project, question: q, model: result.ok ? result.model : GUIDE.model, prompt: result.usage.prompt, cached: result.usage.cached, completion: result.usage.completion, counted, latencyMs: result.latencyMs }
@@ -101,7 +103,7 @@ export async function POST(request: Request) {
     ],
   }
   log({ ...base, status: out.status, cites: result.cites })
-  after(() => storeReply(key, version, { ...out, trace: [] }).catch(() => {}))
+  if (!history.length) after(() => storeReply(key, version, { ...out, trace: [] }).catch(() => {}))
   return Response.json(out)
 }
 

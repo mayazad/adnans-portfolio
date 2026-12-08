@@ -328,7 +328,7 @@ export default function TicTacToe({ onExit, onSwitch }: { onExit: () => void; on
             <p className="ttt-end-title">{end.winner === 'you' ? 'You win!' : end.winner === 'zad' ? 'Zad wins!' : "It's a draw!"}</p>
             <div className="duel-actions">
               <button ref={againBtn} type="button" className="btn btn-primary" onClick={() => startGame(starter === 'you' ? 'zad' : 'you')}>Play again</button>
-              <button type="button" className="btn btn-outline" onClick={() => onSwitch('duel')}>Prism Duel</button>
+              <button type="button" className="btn btn-outline" onClick={() => onSwitch('echo')}>Shard Echo</button>
               <button type="button" className="duel-link" onClick={onExit}>Back to the site</button>
             </div>
           </div>

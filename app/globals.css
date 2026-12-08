@@ -316,9 +316,13 @@ svg.arch .edge-label { fill: var(--ink-2); font-size: 11px; }
 svg.arch marker path { fill: var(--ink-2); }
 .figcap { color: var(--ink-2); font-size: 0.88rem; }
 .diagram-actions { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
-.ask-callout { display: flex; gap: 16px; align-items: center; margin-top: 56px; padding: 20px; flex-wrap: wrap; }
-.ask-callout .avatar { width: 56px; height: 56px; flex: none; }
-.ask-callout p { margin: 0; flex: 1 1 260px; }
+/* End of a case study: a slim row of quick questions for the guide. */
+.ask-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.ask-chips-label { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; color: var(--ink-2); margin-right: 2px; }
+.ask-chips-label .gem { width: 9px; height: 9px; transform: rotate(45deg); border-radius: 2px; background: linear-gradient(135deg, #38bdf8, #c084fc, #f472b6); }
+.ask-chip { font: inherit; font-size: 0.88rem; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; transition: border-color 0.15s, transform 0.15s, background 0.15s; }
+.ask-chip:hover { border-color: color-mix(in srgb, #c084fc 60%, var(--rule)); background: color-mix(in srgb, #c084fc 7%, var(--surface)); transform: translateY(-1px); }
+.ask-chip:focus-visible { outline: 2px solid #c084fc; outline-offset: 2px; }
 
 /* Long-form pages (privacy) */
 .prose-page { max-width: calc(var(--measure) + 48px); padding-top: 48px; padding-bottom: 32px; }
@@ -557,7 +561,8 @@ textarea.code { font-family: var(--mono); font-size: 0.8rem; min-height: 180px; 
 @media (max-width: 640px) {
   /* On phones Zad perches above the panel's top-right corner. */
   .guide.zad-mode .guide-panel { transform-origin: top right; }
-  .guide.zad-mode .guide-panel::before { left: auto; right: 44px; top: -9px; border-left: 1px solid color-mix(in srgb, #c084fc 35%, var(--rule)); border-bottom: 0; border-top: 1px solid color-mix(in srgb, #c084fc 35%, var(--rule)); }
+  /* The chat is a bottom sheet with Zad sitting on top: no speech tail (it also misdrew under Samsung's dark mode). */
+  .guide.zad-mode .guide-panel::before { display: none; }
   @keyframes zadPop { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -792,3 +797,34 @@ textarea.code { font-family: var(--mono); font-size: 0.8rem; min-height: 180px; 
 @media print { .pdf-cv-page { box-shadow: none; border: 0; } }
 /* Phones: the site header already leads back, so skip the extra link line. */
 @media (max-width: 520px) { .cv-head .cv-actions > a:not(.btn) { display: none; } .cv-head .cv-actions .btn { flex: 1; } }
+
+/* ---------------------------------------------------------
+   Shard Echo: Zad's crown, big, as four playable shards
+   --------------------------------------------------------- */
+.echo { position: fixed; z-index: 54; left: 50%; top: 60%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 22px; animation: tttIn 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.echo-crown { display: flex; align-items: flex-start; gap: clamp(10px, 3vw, 26px); }
+.echo-shard { position: relative; width: clamp(62px, 17vw, 92px); aspect-ratio: 1 / 2; padding: 0; border: 0; background: none; cursor: pointer; transform: translateY(var(--y)) rotate(var(--r)); transition: transform 0.12s ease-out, filter 0.15s; -webkit-tap-highlight-color: transparent; }
+.echo-shard svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 10px 18px rgba(49, 46, 129, 0.35)); transition: filter 0.15s; }
+.echo-shard .face { fill: var(--c); opacity: 0.55; stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.5; transition: opacity 0.12s; }
+.echo-shard .side { fill: #312e81; opacity: 0.75; stroke: rgba(255, 255, 255, 0.3); stroke-width: 1.5; }
+.echo-shard .glint { fill: #fff; opacity: 0.35; }
+.echo.input .echo-shard:hover .face { opacity: 0.75; }
+.echo-shard:focus-visible { outline: 2px solid #c084fc; outline-offset: 6px; border-radius: 12px; }
+.echo-shard.lit { transform: translateY(var(--y)) rotate(var(--r)) scale(1.16); }
+.echo-shard.lit .face { opacity: 1; }
+.echo-shard.lit .glint { opacity: 0.9; }
+.echo-shard.lit svg { filter: drop-shadow(0 0 22px var(--c)) drop-shadow(0 0 6px #fff) brightness(1.15); }
+.echo-shard.wrong { animation: echoShake 0.45s ease-in-out; }
+.echo-shard.wrong .face { fill: #f43f5e; opacity: 0.9; }
+.echo-shard[aria-disabled="true"] { cursor: default; }
+.echo-key { position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%) rotate(calc(-1 * var(--r))); font: 600 0.75rem var(--mono, monospace); color: var(--ink-2); opacity: 0.7; }
+.echo-progress { display: flex; gap: 6px; margin-top: 18px; }
+.echo-progress i { width: 9px; height: 9px; border-radius: 50%; background: var(--rule); transition: background 0.15s, transform 0.15s; }
+.echo-progress i.done { background: #c084fc; transform: scale(1.2); }
+.echo-sound { position: fixed; z-index: 58; top: calc(max(12px, env(safe-area-inset-top)) + 54px); right: 14px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.echo-sound[aria-pressed="true"] { color: var(--ink); border-color: color-mix(in srgb, #c084fc 60%, var(--rule)); }
+@keyframes echoShake { 20% { transform: translateY(var(--y)) rotate(var(--r)) translateX(-7px); } 40% { transform: translateY(var(--y)) rotate(var(--r)) translateX(6px); } 60% { transform: translateY(var(--y)) rotate(var(--r)) translateX(-4px); } 80% { transform: translateY(var(--y)) rotate(var(--r)) translateX(3px); } }
+@media (max-width: 700px) { .echo { top: 62%; } }
+@media (prefers-reduced-motion: reduce) { .echo, .echo-shard, .echo-shard.wrong { animation: none; transition: none; } .echo-shard.lit { transform: translateY(var(--y)) rotate(var(--r)); } }
+@media (pointer: coarse) { .echo-key { display: none; } }
+@media (max-width: 520px) { .guide-panel .play-chip { padding: 4px 10px; font-size: 0.8rem; gap: 6px; } .guide-panel .play-label { font-size: 0.74rem; } }

@@ -2,11 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { Avatar } from '@/components/guide/Avatar'
 import { GuideButton } from '@/components/guide/GuideButton'
 import { Diagram } from '@/components/site/Diagram'
 import { Readings } from '@/components/site/Readings'
-import { ZadIcon } from '@/components/guide/zad/ZadIcon'
 import { getContent, getProject, getSettings } from '@/lib/content'
 
 export async function generateStaticParams() {
@@ -108,14 +106,12 @@ async function CaseStudy({ params }: { params: PageProps<'/work/[slug]'>['params
             </section>
           ))}
 
-          <div className="panel ask-callout">
-            {zadOn ? <ZadIcon size={56} /> : <Avatar />}
-            <p>
-              <strong>Questions about this project?</strong>
-              <br />
-              <span className="muted">{zadOn ? 'Zad' : 'The guide'} answers from this page only and highlights what it used.</span>
-            </p>
-            <GuideButton className="btn btn-primary">{zadOn ? 'Ask Zad' : 'Ask the guide'}</GuideButton>
+          {/* Quick questions for the guide: a slim row, not a box. */}
+          <div className="ask-chips" role="group" aria-label={`Ask ${zadOn ? 'Zad' : 'the guide'} about ${p.title}`}>
+            <span className="ask-chips-label"><i className="gem" aria-hidden="true" />Ask {zadOn ? 'Zad' : 'the guide'}:</span>
+            <GuideButton className="ask-chip" q="Give me the 30-second version of this project">The 30-second version</GuideButton>
+            <GuideButton className="ask-chip" q={`What was the hardest part of ${p.title}?`}>What was hardest?</GuideButton>
+            <GuideButton className="ask-chip" q={`Why did he build ${p.title} this way?`}>Why built this way?</GuideButton>
           </div>
         </article>
       </div>

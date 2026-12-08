@@ -166,6 +166,8 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   const [compact, setCompact] = useState(false)
   const [ctx, setCtx] = useState('Introduction')
   const [msgs, setMsgs] = useState<Msg[]>([])
+  const msgsRef = useRef<Msg[]>([])
+  useEffect(() => { msgsRef.current = msgs }, [msgs])
   const [busy, setBusy] = useState(false)
   const [input, setInput] = useState('')
   const [tourStep, setTourStep] = useState(-1)
@@ -362,7 +364,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   const runAction = useCallback(
     (a: GuideAction) => {
       if (a.kind === 'tour') return startTour()
-      if (a.kind === 'game') return startGame(a.target === 'ttt' ? 'ttt' : 'duel')
+      if (a.kind === 'game') return startGame(a.target === 'ttt' || a.target === 'echo' ? a.target : 'duel')
       if (a.kind === 'link') { window.open(a.target, '_blank', 'noopener,noreferrer'); return }
       if (a.kind === 'href') return router.push(a.target)
       if (where.page !== 'home') return router.push('/#' + a.target)
@@ -385,9 +387,15 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
       setBusy(true)
       document.body.classList.add('thinking')
       zad.current?.think()
+      // The last few exchanges, so Zad can follow the conversation ("tell me more").
+      const history: { q: string; a: string }[] = []
+      const past = msgsRef.current.filter((m) => !m.working && !m.greeting && !m.tour)
+      for (let i = 0; i < past.length - 1; i++) {
+        if (past[i].who === 'me' && past[i + 1].who === 'bot') history.push({ q: past[i].blocks.map((b) => b.text).join(' ').slice(0, 500), a: past[i + 1].blocks.map((b) => b.text).join(' ').slice(0, 900) })
+      }
       const request = async (): Promise<GuideReply> => {
         try {
-          const res = await fetch('/api/guide', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q, page: where.page, project: where.project }) })
+          const res = await fetch('/api/guide', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q, page: where.page, project: where.project, history: history.slice(-3) }) })
           return (await res.json()) as GuideReply
         } catch {
           return { status: 'error', blocks: [{ text: "I couldn't reach the server. Check your connection and try again.", cites: [] }], actions: [], trace: [], mode: 'live' }
@@ -450,7 +458,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   // after landing a target-practice hit (rationed like any other line).
   useEffect(() => {
     if (!isZad) return
-    const onPlay = (e: Event) => startGame((e as CustomEvent<{ game?: GameId }>).detail?.game === 'ttt' ? 'ttt' : 'duel')
+    const onPlay = (e: Event) => { const g = (e as CustomEvent<{ game?: GameId }>).detail?.game; startGame(g === 'ttt' || g === 'echo' ? g : 'duel') }
     let clear = 0
     const onPractice = (e: Event) => {
       if (!(e as CustomEvent<{ hit: boolean }>).detail?.hit || open || playing) return
@@ -473,7 +481,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   useEffect(() => {
     if (where.page !== 'case') return
     const t = setTimeout(() => {
-      if (!open) showNudge('case:' + where.project, 'Questions about this project? I answer from the case study and highlight what I used.', 'Ask a question', () => (isZad ? ask('Give me the 30-second version of this project') : openGuide()))
+      if (!open) showNudge('case:' + where.project, 'Questions about this project? Ask me anything, and I will show you where it is written.', 'Ask a question', () => (isZad ? ask('Give me the 30-second version of this project') : openGuide()))
     }, 1500)
     return () => clearTimeout(t)
   }, [ask, isZad, open, openGuide, showNudge, where.page, where.project])
@@ -591,8 +599,9 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
                   {withCites && b.cites.map((c) => (
                     <button key={c} type="button" className="cite" aria-label={'Show source ' + c} onClick={() => {
                         if (c.includes(':')) {
-                          const [slug, id] = c.split(':')
-                          router.push(`/work/${slug}#${id}`)
+                          // On another page: a case study ("slug:id") or the home page ("home:id").
+                          const [where2, id] = c.split(':')
+                          router.push(where2 === 'home' ? `/#${id}` : `/work/${where2}#${id}`)
                           return
                         }
                         cite([c], false)
@@ -601,7 +610,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
                         if (el) setTimeout(() => zad.current?.guide(el, 2800), 500)
                         setTimeout(() => lookAtEl(el), 500)
                       }}>
-                      {c.includes(':') ? 'Open source' : 'Show me'}
+                      {c.includes(':') && !c.startsWith('home:') ? 'Open source' : 'Show me'}
                     </button>
                   ))}
                 </p>
@@ -652,6 +661,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
                 <span className="play-label">Play with Zad:</span>
                 <button type="button" className="play-chip" onClick={() => startGame('duel')} disabled={busy}><i aria-hidden="true" />Prism Duel</button>
                 <button type="button" className="play-chip" onClick={() => startGame('ttt')} disabled={busy}><i aria-hidden="true" />Tic-tac-toe</button>
+                <button type="button" className="play-chip" onClick={() => startGame('echo')} disabled={busy}><i aria-hidden="true" />Shard Echo</button>
               </span>
             )}
           </div>

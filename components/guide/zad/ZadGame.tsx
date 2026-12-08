@@ -2,11 +2,12 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import DuelGame from './DuelGame'
+import Echo from './Echo'
 import TicTacToe from './TicTacToe'
 import { zad } from './Zad'
 
-export type GameId = 'duel' | 'ttt'
-export const GAME_NAMES: Record<GameId, string> = { duel: 'Prism Duel', ttt: 'Tic-tac-toe' }
+export type GameId = 'duel' | 'ttt' | 'echo'
+export const GAME_NAMES: Record<GameId, string> = { duel: 'Prism Duel', ttt: 'Tic-tac-toe', echo: 'Shard Echo' }
 
 /**
  * The games' shell: an arena backdrop over the page, the quit button and Esc,
@@ -42,7 +43,7 @@ export default function ZadGame({ game, onExit, onSwitch }: { game: GameId; onEx
   const node = (
     <div className="zad-games" role="dialog" aria-modal="true" aria-label={`${GAME_NAMES[game]} with Zad`}>
       <div className="zad-arena" aria-hidden="true" />
-      {game === 'duel' ? <DuelGame key="duel" onExit={() => exit.current()} onSwitch={onSwitch} /> : <TicTacToe key="ttt" onExit={() => exit.current()} onSwitch={onSwitch} />}
+      {game === 'duel' ? <DuelGame key="duel" onExit={() => exit.current()} onSwitch={onSwitch} /> : game === 'ttt' ? <TicTacToe key="ttt" onExit={() => exit.current()} onSwitch={onSwitch} /> : <Echo key="echo" onExit={() => exit.current()} onSwitch={onSwitch} />}
       <button type="button" className="duel-quit" onClick={() => exit.current()} aria-label={`Quit ${GAME_NAMES[game]}`}>
         <span aria-hidden="true">×</span>
       </button>

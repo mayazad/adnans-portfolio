@@ -99,6 +99,7 @@ export class PrismDuel {
   private pull: Pt = { x: 0, y: 0 }
   private kbAim = { angle: -38, power: 0.72, used: false }
   private launcherReady = 0 // when the gold prism popped in
+  private snapAt = 0 // when the visitor let go: the band snaps forward and quivers
   private wiggleAt = 0 // a click without a pull: the prism wiggles to show it needs dragging
 
   constructor(private canvas: HTMLCanvasElement, private engine: ZadEngine, private onView: (v: DuelView) => void) {
@@ -160,7 +161,7 @@ export class PrismDuel {
     this.canvas.width = Math.round(this.W * dpr); this.canvas.height = Math.round(this.H * dpr)
     this.c.setTransform(dpr, 0, 0, dpr, 0, 0)
     this.size = this.small ? 0.72 : 1
-    this.g = this.H * 1.5
+    this.g = this.H * 2.6 // strong gravity: quick, snappy arcs
     this.r = this.small ? 40 : 54
     this.maxPull = this.small ? 105 : 150
     this.boardHome = { x: this.W * (this.small ? 0.76 : 0.78), y: this.H * (this.small ? 0.4 : 0.42) }
@@ -168,7 +169,7 @@ export class PrismDuel {
     // The slingshot sits comfortably above the bottom edge, clear of the browser's toolbar.
     this.launcher = { x: this.W * (this.small ? 0.5 : 0.42), y: Math.max(this.H * 0.68, this.H - (this.small ? 118 : 140)) }
     // Full pull is about 40% more than a comfortable shot at the board needs.
-    const T = 0.95, v = launchVelocity(this.launcher, this.boardHome, T, this.g)
+    const T = 0.62, v = launchVelocity(this.launcher, this.boardHome, T, this.g)
     this.speedK = (Math.hypot(v.x, v.y) * 1.4) / this.maxPull
   }
 
@@ -356,6 +357,10 @@ export class PrismDuel {
     const v = { x: this.pull.x * this.speedK, y: this.pull.y * this.speedK }
     const from = this.slingPoint()
     this.pull = { x: 0, y: 0 }
+    // Instant feedback: the band snaps and a burst of gold marks the release.
+    this.snapAt = performance.now()
+    this.burst(from, 10, 170, GOLDS)
+    this.parts.push({ kind: 'ring', x: from.x, y: from.y, vx: 0, vy: 0, life: 0, max: 0.35, size: 6, col: '#fbbf24' })
     const p = this.fire('you', from, v, GOLD)
     this.engine.gameLook(() => p.pos)
   }
@@ -449,9 +454,12 @@ export class PrismDuel {
 
     // The visitor's launcher: two posts with an elastic band and the gold prism.
     const yourTurn = this.view.phase === 'you'
-    if (yourTurn || this.aiming) {
+    const snapping = now - this.snapAt < 320
+    if (yourTurn || this.aiming || snapping) {
       const wig = now - this.wiggleAt < 600 ? Math.sin((now - this.wiggleAt) / 30) * 7 * (1 - (now - this.wiggleAt) / 600) : 0
-      const L = this.launcher, sp0 = this.slingPoint(), sp = { x: sp0.x + wig, y: sp0.y + Math.abs(wig) * 0.6 }, pop = this.reduce ? 1 : easeOutElastic(clamp((now - this.launcherReady) / 500, 0, 1))
+      // Just after release: the band quivers back to rest and the prism is already away.
+      const released = snapping && !yourTurn && !this.aiming, sk = (now - this.snapAt) / 320
+      const L = this.launcher, sp0 = released ? { x: L.x, y: L.y + Math.sin((now - this.snapAt) / 16) * 7 * (1 - sk) } : this.slingPoint(), sp = { x: sp0.x + wig, y: sp0.y + Math.abs(wig) * 0.6 }, pop = this.reduce ? 1 : easeOutElastic(clamp((now - this.launcherReady) / 500, 0, 1))
       const postA = { x: L.x - 16, y: L.y + 4 }, postB = { x: L.x + 16, y: L.y + 4 }
       c.save()
       c.strokeStyle = dark ? 'rgba(251,191,36,.55)' : 'rgba(180,83,9,.5)'; c.lineWidth = 3; c.lineCap = 'round'
@@ -459,20 +467,20 @@ export class PrismDuel {
       c.lineWidth = 2; c.strokeStyle = dark ? 'rgba(253,230,138,.8)' : 'rgba(217,119,6,.75)'
       c.beginPath(); c.moveTo(postA.x, postA.y); c.lineTo(sp.x, sp.y); c.lineTo(postB.x, postB.y); c.stroke()
       // A soft pulse around the prism while it waits.
-      if (!this.aiming && !this.kbAim.used) {
+      if (!this.aiming && !this.kbAim.used && !released) {
         const pulse = (now / 900) % 1
         c.globalAlpha = (1 - pulse) * 0.5; c.strokeStyle = '#fbbf24'; c.lineWidth = 2
         c.beginPath(); c.arc(L.x, L.y, 14 + pulse * 22, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1
       }
       c.restore()
       const aimAng = Math.hypot(this.pull.x, this.pull.y) > 4 ? Math.atan2(this.pull.y, this.pull.x) : -Math.PI / 2 + Math.sin(now / 600) * 0.15
-      drawPrism(c, { x: sp.x, y: sp.y, ang: aimAng, spin: this.aiming ? 0.3 : now / 700, k: k * pop, glow: 10 }, GOLD)
+      if (!released) drawPrism(c, { x: sp.x, y: sp.y, ang: aimAng, spin: this.aiming ? 0.3 : now / 700, k: k * pop, glow: 10 }, GOLD)
       // The first part of the path, so aiming takes skill but is never blind.
       if (Math.hypot(this.pull.x, this.pull.y) > 12) {
         const v = { x: this.pull.x * this.speedK, y: this.pull.y * this.speedK }
         c.save()
         for (let i = 1; i <= 9; i++) {
-          const q = along(sp, v, this.g, i * 0.036)
+          const q = along(sp, v, this.g, i * 0.022)
           c.globalAlpha = 0.85 * (1 - i / 10); c.fillStyle = i % 2 ? '#fbbf24' : '#f0abfc'
           c.beginPath(); c.arc(q.x, q.y, 3.2 - i * 0.18, 0, Math.PI * 2); c.fill()
         }

@@ -52,8 +52,8 @@ export function launchVelocity(from: Pt, to: Pt, time: number, g: number): Pt {
 /** Position along a throw after `t` seconds. */
 export const along = (from: Pt, v: Pt, g: number, t: number): Pt => ({ x: from.x + v.x * t, y: from.y + v.y * t + 0.5 * g * t * t })
 
-/** A comfortable flight time for a throw of this length: about 0.7 to 1.1 s. */
-export const flightTime = (from: Pt, to: Pt, size: number) => Math.min(1.1, Math.max(0.7, Math.hypot(to.x - from.x, to.y - from.y) / (720 * size)))
+/** A snappy flight time for a throw of this length: about 0.45 to 0.75 s. */
+export const flightTime = (from: Pt, to: Pt, size: number) => Math.min(0.75, Math.max(0.45, Math.hypot(to.x - from.x, to.y - from.y) / (1150 * size)))
 
 /** Standard normal sample (Box–Muller). */
 export function gauss(rng: () => number = Math.random) {

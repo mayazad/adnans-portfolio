@@ -174,7 +174,7 @@ export class ZadEngine {
   private shots = store.get<{ n: number; streak: number }>('zad-shots') ?? { n: 0, streak: 0 }
   // Prism Duel: Zad stands at `home`, fires its crown shards one by one, and
   // everything ambient (chatter, wandering, dizzy, target practice) is paused.
-  private game: { home: Pt; used: number[]; charge: number; chargeAt: number; look: (() => Pt) | null } | null = null
+  private game: { home: Pt; used: number[]; charge: number; chargeAt: number; look: (() => Pt) | null; glow: { i: number; until: number } | null } | null = null
   /** Crown shards growing back after a game, and when. */
   private regrow: { shards: number[]; t0: number } | null = null
 
@@ -330,11 +330,13 @@ export class ZadEngine {
     this.dragging = false; this.asleep = false; this.lastActive = performance.now()
     this.hideWhisper()
     this.setSeated(false)
-    this.game = { home, used: [], charge: -1, chargeAt: 0, look: null }
+    this.game = { home, used: [], charge: -1, chargeAt: 0, look: null, glow: null }
     this.o.whisper.classList.add('in-game')
     const fx = this.x, fy = this.y; this.tx = home.x; this.ty = home.y; this.startGlideFast(fx, fy)
     window.setTimeout(() => { if (!this.game) return; this.spinV = 11; this.spreadV = 6; this.setExpr('happy', 1200); this.emit(10) }, 700)
   }
+  /** Light up one crown shard for a moment (Shard Echo plays its sequence on Zad's own crown). */
+  gameGlow(i: number, ms: number) { if (!this.game) return; this.game.glow = { i, until: performance.now() + ms }; this.boopV += 2.5; this.talkUntil = performance.now() + ms * 0.8 }
   /** Zad says something during a game: its usual bubble, without the Shoo and Ask buttons. */
   gameSay(text: string, ms = 2600) { if (!this.game) return; this.say(text, ms, false, true) }
   /** Thinking pose during a game (shards orbit the head), or back to normal. */
@@ -1051,6 +1053,10 @@ export class ZadEngine {
     const now = performance.now()
     const g = this.game
     if (g?.used.includes(i)) return { scale: 0, lift: 0, glow: 0, turn: 0 }
+    if (g?.glow && g.glow.i === i && now < g.glow.until) {
+      const left = (g.glow.until - now) / 1000
+      return { scale: 1.4, lift: 12, glow: 1, turn: Math.sin(left * 40) * 0.05 }
+    }
     if (g && g.charge === i) {
       const k = (now - g.chargeAt) / 1000, c = Math.min(1, k / 0.9)
       return { scale: 1 + c * 0.25, lift: c * 10, glow: 0.5 + c * 0.5 + Math.sin(k * 30) * 0.15 * c, turn: Math.sin(k * 40) * 0.06 * c }
