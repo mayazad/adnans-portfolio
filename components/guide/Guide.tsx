@@ -6,6 +6,7 @@ import type { GuideAction, GuideReply } from '@/lib/guide/types'
 import type { TourStep } from '@/lib/content/types'
 import { Avatar } from './Avatar'
 import { GUIDE_EVENT, type GuideEventDetail } from './GuideButton'
+import { CARD_QUESTIONS, MORE_QUESTIONS } from './questions'
 import type { Motion, Talk } from './zad/engine'
 import { Zad, zad } from './zad/Zad'
 
@@ -18,6 +19,8 @@ type Msg = {
   working?: boolean
   /** Answer text types out word by word while Zad talks. */
   typed?: boolean
+  /** The panel's opening line (not an answer). */
+  greeting?: boolean
   /** Same-page cites to show once typing finishes (Zad flies to the first). */
   showCites?: string[]
   tour?: { step: number; total: number }
@@ -25,7 +28,7 @@ type Msg = {
 
 // Starter questions per section. Written for any project, so they always have an answer on this site.
 const SUGGEST: Record<string, string[]> = {
-  Introduction: ['What does Mayaz build?', 'Which project should I look at first?', 'What kind of role is he looking for?'],
+  Introduction: ['Which projects can I try live?', 'What was his thesis about?', 'Has he won any competitions?'],
   'Selected work': ['Which project should I look at first?', 'Which projects can I try live?', 'What was his thesis about?'],
   About: ['What was his thesis about?', 'What kind of role is he looking for?'],
   Skills: ['What has he built with AI?', 'What does he use for backend work?'],
@@ -266,14 +269,21 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   }, [nudge])
 
   const openGuide = useCallback(
-    (focus = true) => {
+    (focus = true, greet = true) => {
       setNudge(null)
       setOpen(true)
-      setMsgs((list) =>
-        list.length
-          ? list
-          : [{ id: nextId(), who: 'bot', typed: true, blocks: [{ text: isZad ? "Hey, I'm Zad! Ask me anything about Mayaz and his projects. I'll answer from what he's written here and fly over to show you where." : 'Hi! I can answer questions about Mayaz and his projects, point you to the right section, or walk you through a diagram. Everything I say comes from this site.', cites: [] }] }],
-      )
+      // Opened by a question: go straight to it. Otherwise say hello, briefly if
+      // the visitor has already met Zad (the home card or its first hello).
+      if (greet) {
+        let met = Boolean(document.querySelector('main [data-zad-seat]'))
+        try { met ||= sessionStorage.getItem('zad-greeted') === '1' } catch {}
+        const text = !isZad
+          ? 'Hi! I can answer questions about Mayaz and his projects, point you to the right section, or walk you through a diagram. Everything I say comes from this site.'
+          : met
+            ? 'What would you like to know? Pick a question below or type your own.'
+            : "Hey, I'm Zad! Ask me anything about Mayaz and his projects. I'll answer from what he's written here and fly over to show you where."
+        setMsgs((list) => (list.length ? list : [{ id: nextId(), who: 'bot', typed: true, greeting: true, blocks: [{ text, cites: [] }] }]))
+      }
       if (focus) setTimeout(() => inputRef.current?.focus(), 30)
     },
     [isZad],
@@ -348,7 +358,8 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
 
   const ask = useCallback(
     async (q: string) => {
-      openGuide(false)
+      openGuide(false, false)
+      setMsgs((list) => list.map((m) => (m.greeting && m.typed ? { ...m, typed: false } : m)))
       push({ who: 'me', blocks: [{ text: q, cites: [] }] })
       zad.current?.heard()
       setStatus('thinking')
@@ -475,6 +486,13 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   }
   const ctxLabel = where.page === 'case' ? 'Portfolio agents, ' + ctx.toLowerCase() : ctx
   const lastTourId = [...msgs].reverse().find((m) => m.tour)?.id
+  // Three suggestions that aren't already on screen: skip questions asked in
+  // this chat and, on the home page, the ones the "Ask Zad" card shows.
+  const seen = new Set(msgs.filter((m) => m.who === 'me').map((m) => m.blocks[0]?.text.trim().toLowerCase()))
+  if (where.page === 'home') CARD_QUESTIONS.forEach((c) => seen.add(c.q.toLowerCase()))
+  const suggestions = [...new Set([...(SUGGEST[ctx] ?? SUGGEST.Introduction), ...MORE_QUESTIONS[where.page === 'case' ? 'case' : 'site']])]
+    .filter((q) => !seen.has(q.toLowerCase()))
+    .slice(0, 3)
 
   return (
     <>
@@ -584,7 +602,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
           </div>
 
           <div className="suggest" aria-label="Suggested questions">
-            {(SUGGEST[ctx] ?? SUGGEST.Introduction).map((q, i) => (
+            {suggestions.map((q, i) => (
               <button key={ctx + q} type="button" style={{ animationDelay: i * 70 + 'ms' }} onClick={() => ask(q)} disabled={busy}>{q}</button>
             ))}
           </div>

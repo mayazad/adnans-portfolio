@@ -94,7 +94,7 @@ export function Zad({ motion, talk, onActivate, onWhisperClick, onAskSelection, 
           <span className="zw-name" aria-hidden="true">Zad</span>
           <span className="zw-eq" aria-hidden="true"><i /><i /><i /><i /></span>
           <span className="zw-ask" aria-hidden="true">Ask me →</span>
-          <button type="button" className="zw-shoo" title="Send Zad to lurk at the edge of the screen">Shoo</button>
+          <button type="button" className="zw-shoo" aria-label="Shoo Zad to the edge of the screen" title="Send Zad to lurk at the edge of the screen. Click Zad to bring it back.">Shoo</button>
         </div>
         <p ref={whisperText} className="zw-text" />
         <span className="zw-tail" aria-hidden="true"><i /><i /></span>

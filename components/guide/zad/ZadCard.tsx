@@ -1,14 +1,11 @@
 'use client'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { askGuide } from '../GuideButton'
+import { CARD_QUESTIONS } from '../questions'
 import { zad } from './Zad'
 
 const INTRO = "Hi, I'm Zad, Mayaz's guide. I answer from what he's written here and show you exactly where."
-const QUESTIONS = [
-  { q: 'Which project should I look at first?', label: 'Which project should I look at first?' },
-  { q: 'What kind of role is he looking for?', label: 'What kind of role is he looking for?' },
-  { q: 'What does Mayaz build?', label: 'What does he build?' },
-]
+const QUESTIONS = CARD_QUESTIONS
 
 /**
  * The home page "Ask Zad" card as Zad's speech bubble. The full text is in the
