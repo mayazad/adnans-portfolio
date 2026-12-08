@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { GuideAction, GuideReply } from '@/lib/guide/types'
@@ -9,6 +10,11 @@ import { GUIDE_EVENT, type GuideEventDetail } from './GuideButton'
 import { CARD_QUESTIONS, MORE_QUESTIONS } from './questions'
 import type { Motion, Talk } from './zad/engine'
 import { Zad, zad } from './zad/Zad'
+
+// Prism Duel loads only when a visitor chooses to play.
+const ZadGame = dynamic(() => import('./zad/ZadGame'), { ssr: false })
+/** Any button on the site can start a game by dispatching this event. */
+export const PLAY_EVENT = 'zad:play'
 
 type Msg = {
   id: number
@@ -165,6 +171,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   const [nudge, setNudge] = useState<{ text: string; yes: string; onYes: () => void } | null>(null)
   const [mode, setMode] = useState<GuideReply['mode'] | null>(null)
   const [status, setStatus] = useState<'idle' | 'listening' | 'thinking' | 'talking' | 'guiding'>('idle')
+  const [playing, setPlaying] = useState(false)
 
   const idRef = useRef(0)
   const threadRef = useRef<HTMLDivElement>(null)
@@ -223,6 +230,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   if (prevPath !== pathname) {
     setPrevPath(pathname)
     setTourStep(-1)
+    setPlaying(false) // leaving the page (for example with Back) ends a game
     setCtx(where.page === 'cv' ? 'CV' : where.page === 'case' ? 'Overview' : 'Introduction')
   }
 
@@ -314,6 +322,14 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
     fabRef.current?.focus()
   }, [endTour])
 
+  // Prism Duel: close the chat and start a game (Zad only).
+  const startGame = useCallback(() => {
+    if (!isZad || !zad.current) return
+    setOpen(false); setCompact(false); endTour(true); setNudge(null)
+    whisperAction.current = null
+    setPlaying(true)
+  }, [isZad, endTour])
+
   const goTourStep = useCallback(
     (i: number) => {
       const steps = readTour()
@@ -345,6 +361,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   const runAction = useCallback(
     (a: GuideAction) => {
       if (a.kind === 'tour') return startTour()
+      if (a.kind === 'game') return startGame()
       if (a.kind === 'link') { window.open(a.target, '_blank', 'noopener,noreferrer'); return }
       if (a.kind === 'href') return router.push(a.target)
       if (where.page !== 'home') return router.push('/#' + a.target)
@@ -353,7 +370,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
       const head = el?.querySelector('h2') ?? el
       if (head) setTimeout(() => { setStatus('guiding'); zad.current?.guide(head, 2600); setTimeout(() => setStatus('idle'), 3000) }, 700)
     },
-    [router, startTour, where.page],
+    [router, startGame, startTour, where.page],
   )
 
   const ask = useCallback(
@@ -428,6 +445,28 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
     return () => window.removeEventListener(GUIDE_EVENT, onAsk)
   }, [ask, openGuide])
 
+  // Prism Duel: start on request, and once a visit Zad may invite the visitor
+  // after landing a target-practice hit (rationed like any other line).
+  useEffect(() => {
+    if (!isZad) return
+    const onPlay = () => startGame()
+    let clear = 0
+    const onPractice = (e: Event) => {
+      if (!(e as CustomEvent<{ hit: boolean }>).detail?.hit || open || playing) return
+      try { if (sessionStorage.getItem('zad-duel-invite')) return } catch {}
+      window.setTimeout(() => {
+        if (!zad.current?.chime('Think you can beat me? Prism Duel: three prisms each. Click me to play.', 9000)) return
+        try { sessionStorage.setItem('zad-duel-invite', '1') } catch {}
+        whisperAction.current = startGame
+        // The invite only stands while its bubble is up.
+        clear = window.setTimeout(() => { if (whisperAction.current === startGame) whisperAction.current = null }, 10000)
+      }, 1800)
+    }
+    window.addEventListener(PLAY_EVENT, onPlay)
+    window.addEventListener('zad:practice', onPractice)
+    return () => { window.removeEventListener(PLAY_EVENT, onPlay); window.removeEventListener('zad:practice', onPractice); clearTimeout(clear) }
+  }, [isZad, open, playing, startGame])
+
   // Nudges: one per page, never while the panel is open.
   useEffect(() => {
     if (where.page !== 'case') return
@@ -496,6 +535,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
 
   return (
     <>
+    {isZad && playing && <ZadGame onExit={() => setPlaying(false)} />}
     {isZad && (
       <Zad
         motion={motion}
@@ -605,6 +645,11 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
             {suggestions.map((q, i) => (
               <button key={ctx + q} type="button" style={{ animationDelay: i * 70 + 'ms' }} onClick={() => ask(q)} disabled={busy}>{q}</button>
             ))}
+            {isZad && (
+              <button type="button" className="play-chip" onClick={startGame} disabled={busy}>
+                <i aria-hidden="true" />Play Prism Duel with Zad
+              </button>
+            )}
           </div>
           <form className="composer" onSubmit={submit}>
             <label className="sr-only" htmlFor="guide-input">{isZad ? 'Ask Zad' : 'Ask the guide'}</label>

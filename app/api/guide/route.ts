@@ -37,6 +37,11 @@ export async function POST(request: Request) {
     return Response.json({ ...reply('declined', `That's not something ${name} has published, so I can't answer it. You can ask him directly.`), actions: [{ label: 'Go to contact', kind: page === 'home' ? 'section' : 'href', target: page === 'home' ? 'contact' : '/#contact', primary: true }] })
   }
 
+  if (s.kind === 'game') {
+    log({ visitor, page, project, question: q, status: 'answered' })
+    return Response.json({ ...reply('answered', "Always! Let's play Prism Duel: we each fire three prisms at a moving board, I go first, and the higher score wins."), actions: [{ label: 'Play Prism Duel', kind: 'game', target: 'duel', primary: true }] })
+  }
+
   // 2. Scope for this page.
   const proj = page === 'case' && project ? content.projects.find((p) => p.slug === project && p.has_page) : undefined
   if (s.kind === 'tour' && proj?.tour?.length) return Response.json({ ...reply('tour', ''), blocks: [] })

@@ -16,11 +16,15 @@ const PERSONAL = /\b(salary|salaries|pay|paid|age|how old|religion|religious|mar
 
 const TOUR = /\b(walk me through|tour|diagram|architecture)\b/i
 
-export type Screened = { kind: 'injection' } | { kind: 'personal' } | { kind: 'tour' } | { kind: 'ok' }
+// Asking Zad for a game (not questions about games in the portfolio).
+const GAME = /\b(prism duel|play (a |the |some )?games?|let'?s play|(can|could|shall) we play|wanna play|want to play (a )?game|play (with|against) (you|me|zad)|challenge (you|zad)|games? with (you|zad))\b/i
+
+export type Screened = { kind: 'injection' } | { kind: 'personal' } | { kind: 'tour' } | { kind: 'game' } | { kind: 'ok' }
 
 export function screen(q: string): Screened {
   if (INJECTION.some((r) => r.test(q))) return { kind: 'injection' }
   if (PERSONAL.test(q)) return { kind: 'personal' }
+  if (GAME.test(q)) return { kind: 'game' }
   if (TOUR.test(q)) return { kind: 'tour' }
   return { kind: 'ok' }
 }

@@ -14,7 +14,7 @@ export default async function PrivacyPage() {
   return (
     <div className="wrap prose-page" data-ctx="Privacy">
       <h1>Privacy</h1>
-      <p className="muted">Last updated 2 December 2026</p>
+      <p className="muted">Last updated 8 December 2026</p>
       <p>This is a personal portfolio. It collects as little as it can, and nothing is sold, shared for advertising, or used to build a profile of you.</p>
 
       <h2>The contact form</h2>
@@ -32,7 +32,7 @@ export default async function PrivacyPage() {
       <p><strong>Please don&apos;t type personal details into the guide.</strong> It can only answer from what is published here, and anything you type is stored as described above.</p>
 
       <h2>Cookies and tracking</h2>
-      <p>The public site sets no cookies and uses no analytics, advertising or tracking scripts. Fonts are served from this site, not from a third party. If you switch between light and dark, that choice is saved in your own browser only.</p>
+      <p>The public site sets no cookies and uses no analytics, advertising or tracking scripts. Fonts are served from this site, not from a third party. If you switch between light and dark, that choice is saved in your own browser only. So are your Prism Duel results (games played, wins and best score); they are never sent anywhere.</p>
 
       <h2>Where data is kept</h2>
       <p>Messages and guide logs are stored in a Supabase database that only {name} can access. The site is hosted on Vercel, which, like any web host, may keep short-lived technical request logs.</p>

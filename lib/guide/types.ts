@@ -12,8 +12,9 @@ export type GuideAction = {
   /**
    * href: go to a route. section: scroll to an element id on the home page.
    * tour: start the diagram tour. link: open an external page (live site, download, GitHub) in a new tab.
+   * game: start Prism Duel, Zad's game (handled in the browser).
    */
-  kind: 'href' | 'section' | 'tour' | 'link'
+  kind: 'href' | 'section' | 'tour' | 'link' | 'game'
   target: string
   primary?: boolean
 }

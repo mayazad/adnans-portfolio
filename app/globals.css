@@ -655,3 +655,61 @@ textarea.code { font-family: var(--mono); font-size: 0.8rem; min-height: 180px; 
 .zad-stage.lurking::before { opacity: 1; animation: zadLurkGlow 2.8s ease-in-out infinite; }
 @keyframes zadLurkGlow { 50% { transform: scale(1.18); opacity: 0.7; } }
 @media (prefers-reduced-motion: reduce) { .zad-stage.lurking::before { animation: none; } }
+
+/* =========================================================
+   Prism Duel (Zad's game). The layers sit either side of Zad (z 55):
+   scrim and play area below, scoreboard and cards above.
+   ========================================================= */
+#zad-duel-root .duel::before { content: ""; position: fixed; inset: 0; z-index: 52; background: color-mix(in srgb, var(--bg) 88%, transparent); animation: duelFade 0.35s ease-out both; }
+.duel-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 53; touch-action: none; cursor: crosshair; }
+.duel-area { position: fixed; inset: 0; z-index: 53; pointer-events: none; outline: none; }
+.duel-hud { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 58; display: flex; align-items: center; gap: 18px; padding: 8px 18px; border-radius: 999px; background: var(--surface); border: 1px solid var(--rule); box-shadow: 0 14px 40px -18px rgba(76, 29, 149, 0.45); white-space: nowrap; animation: duelDrop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.duel-side { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-weight: 600; font-size: 0.9rem; transition: color 0.2s; }
+.duel-side b { font-size: 1.35rem; color: var(--ink); min-width: 2.2ch; text-align: center; font-variant-numeric: tabular-nums; animation: duelScore 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.duel-side.zad.turn .who { color: #a855f7; }
+.duel-side.you.turn .who { color: #d97706; }
+:root[data-theme="dark"] .duel-side.you.turn .who { color: #fbbf24; }
+.duel-mid { font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); padding: 0 4px; }
+.duel-pips { display: inline-flex; gap: 4px; }
+.duel-pips i { width: 9px; height: 13px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--c); opacity: 0.22; transition: opacity 0.3s, transform 0.3s; }
+.duel-pips i.on { opacity: 1; }
+.duel-quit { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 14px; z-index: 58; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.duel-quit:focus-visible { outline: 2px solid #c084fc; outline-offset: 2px; }
+.duel-caption { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 58; margin: 0; max-width: min(92vw, 520px); text-align: center; padding: 8px 16px; border-radius: 999px; background: var(--surface); border: 1px solid var(--rule); color: var(--ink); font-size: 0.92rem; font-weight: 500; animation: duelRise 0.35s ease-out both; pointer-events: none; }
+.duel-banner { position: fixed; left: 50%; top: 28%; transform: translate(-50%, -50%); z-index: 58; display: grid; justify-items: center; gap: 6px; text-align: center; pointer-events: none; animation: duelBanner 1.5s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.duel-banner b { font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 800; letter-spacing: -0.02em; background: linear-gradient(100deg, #38bdf8, #c084fc 50%, #f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 18px rgba(192, 132, 252, 0.35)); }
+.duel-banner span { font-size: 1rem; color: var(--ink-2); font-weight: 500; }
+.duel-result { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 58; width: min(92vw, 380px); padding: 26px 24px 22px; border-radius: 22px; background: var(--surface); border: 1px solid var(--rule); box-shadow: 0 40px 100px -40px rgba(76, 29, 149, 0.55); text-align: center; animation: duelCard 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.duel-result::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; border-radius: 22px 22px 0 0; background: linear-gradient(90deg, #38bdf8, #c084fc, #f472b6, #fbbf24); }
+.duel-result h2 { font-size: 1.7rem; margin: 0 0 10px; }
+.duel-final { display: flex; justify-content: center; align-items: baseline; gap: 14px; margin: 0 0 8px; color: var(--ink-2); }
+.duel-final b { font-size: 1.6rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.duel-final .vs { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.duel-line { margin: 0 0 6px; color: var(--ink); }
+.duel-record { margin: 0 0 18px; font-size: 0.85rem; color: var(--ink-2); }
+.duel-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+@media (max-width: 520px) {
+  .duel-hud { gap: 10px; padding: 6px 12px; top: max(10px, env(safe-area-inset-top)); left: 12px; transform: none; max-width: calc(100vw - 80px); }
+  .duel-side { font-size: 0.8rem; gap: 5px; }
+  .duel-side b { font-size: 1.1rem; }
+  .duel-mid { display: none; }
+  .duel-pips i { width: 7px; height: 11px; }
+  .duel-hud { animation-name: duelDropPhone; }
+}
+@keyframes duelFade { from { opacity: 0; } }
+@keyframes duelDrop { from { opacity: 0; transform: translate(-50%, -24px); } }
+@keyframes duelDropPhone { from { opacity: 0; transform: translateY(-24px); } }
+@keyframes duelRise { from { opacity: 0; transform: translate(-50%, 10px); } }
+@keyframes duelScore { 0% { transform: scale(1); } 40% { transform: scale(1.45); color: #c084fc; } 100% { transform: scale(1); } }
+@keyframes duelBanner { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); } 30% { transform: translate(-50%, -50%) scale(1); } 78% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1); } }
+@keyframes duelCard { from { opacity: 0; transform: translate(-50%, -44%) scale(0.92); } }
+@media (prefers-reduced-motion: reduce) {
+  #zad-duel-root .duel::before, .duel-hud, .duel-caption, .duel-result, .duel-side b { animation: none; }
+  .duel-banner { animation: duelFade 0.2s ease-out both; }
+}
+@media print { #zad-duel-root { display: none !important; } }
+
+/* The chat panel's way in to the game. */
+.guide-panel .play-chip { display: inline-flex; align-items: center; gap: 8px; margin: 2px 0 0; padding: 6px 12px; border-radius: 999px; border: 1px dashed color-mix(in srgb, #c084fc 70%, var(--rule)); background: color-mix(in srgb, #c084fc 8%, transparent); color: var(--ink); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.guide-panel .play-chip i { width: 8px; height: 12px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(#38bdf8, #c084fc, #f472b6); }
+.guide-panel .play-chip:hover { border-style: solid; }

@@ -2,6 +2,8 @@
 // from the Prism demo), with spring physics, smooth roaming between perches, and
 // reactions to the guide's state. Framework-free so it can be tested and reused.
 
+import { SHARDS, drawPrism, drawStreak, drawTarget } from './prism'
+
 export type Motion = 'lively' | 'calm' | 'docked'
 type Expr = 'idle' | 'thinking' | 'happy' | 'sleep' | 'surprised' | 'worried' | 'listening' | 'dizzy'
 type Perch = { el: Element; kind: 'end' | 'top' | 'beside' }
@@ -55,13 +57,6 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const easeInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2
 const COLS = ['#38bdf8', '#c084fc', '#f472b6', '#818cf8', '#f0abfc']
-// The four crown shards, in canvas units around Zad's centre.
-const SHARDS = [
-  { x: -34, y: -42, w: 9, h: 22, rot: -0.38, col: '#a855f7' },
-  { x: -14, y: -56, w: 8, h: 24, rot: -0.14, col: '#38bdf8' },
-  { x: 14, y: -56, w: 8, h: 24, rot: 0.14, col: '#e879f9' },
-  { x: 34, y: -42, w: 9, h: 22, rot: 0.38, col: '#818cf8' },
-]
 /** Canvas units to CSS pixels: the 360-unit canvas is shown at 176px. */
 const UNIT = 176 / 360
 const easeOutBack = (t: number) => 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2)
@@ -177,6 +172,11 @@ export class ZadEngine {
   private shot: Shot | null = null
   private nextShot = performance.now() + rand(25000, 40000)
   private shots = store.get<{ n: number; streak: number }>('zad-shots') ?? { n: 0, streak: 0 }
+  // Prism Duel: Zad stands at `home`, fires its crown shards one by one, and
+  // everything ambient (chatter, wandering, dizzy, target practice) is paused.
+  private game: { home: Pt; used: number[]; charge: number; chargeAt: number; look: (() => Pt) | null } | null = null
+  /** Crown shards growing back after a game, and when. */
+  private regrow: { shards: number[]; t0: number } | null = null
 
   constructor(o: ZadOptions) {
     this.o = o
@@ -252,7 +252,7 @@ export class ZadEngine {
   chime(text: string, ms = 4200): boolean {
     const now = performance.now()
     const chatty = this.talkLevel === 'chatty'
-    if (this.talkLevel === 'quiet' || this.lurk || this.anchor || this.asleep || this.selection || this.dragging) return false
+    if (this.game || this.talkLevel === 'quiet' || this.lurk || this.anchor || this.asleep || this.selection || this.dragging) return false
     if (!this.o.whisper.classList.contains('hide')) return false
     if (now - this.lastAmbient < (chatty ? 12000 : 30000)) return false
     if (this.chat.n >= (chatty ? 14 : this.isSmall() ? 3 : 5)) return false
@@ -320,8 +320,84 @@ export class ZadEngine {
   clearCite() { this.beam = null; this.lookEl = null }
   celebrate() { this.wake(true); this.setExpr('happy', 1500); this.spreadV = 9; this.emit(18) }
   barrelRoll() { this.wake(true); this.spinV = 15; this.vy -= 260; this.boopV = 8; this.setExpr('happy', 1500); this.emit(10) }
+
+  // ---------------------------------------------------------------- Prism Duel hooks
+  /** Start a game: stop everything ambient and fly to `home`. */
+  enterGame(home: Pt) {
+    this.shot = null; this.regrow = null
+    this.lurk = null; store.set('zad-lurk', null)
+    this.perch = null; this.excursion = null; this.beam = null; this.lookEl = null; this.selection = null; this.anchor = null
+    this.dragging = false; this.asleep = false; this.lastActive = performance.now()
+    this.hideWhisper()
+    this.setSeated(false)
+    this.game = { home, used: [], charge: -1, chargeAt: 0, look: null }
+    const fx = this.x, fy = this.y; this.tx = home.x; this.ty = home.y; this.startGlideFast(fx, fy)
+    window.setTimeout(() => { if (!this.game) return; this.spinV = 11; this.spreadV = 6; this.setExpr('happy', 1200); this.emit(10) }, 700)
+  }
+  /** Move Zad's spot (window resized). */
+  setGameHome(home: Pt) { if (this.game) this.game.home = home }
+  /** End the game: the used shards grow back and Zad goes back to normal life. */
+  exitGame() {
+    if (!this.game) return
+    const used = this.game.used
+    this.game = null
+    if (used.length) this.regrow = { shards: used, t0: performance.now() + 300 }
+    this.glance = null
+    this.goDock()
+    this.scheduleWander()
+    this.nextShot = performance.now() + rand(60000, 90000)
+  }
+  /** Rematch: all shards back on the crown. */
+  regrowCrown() {
+    if (!this.game || !this.game.used.length) return
+    this.regrow = { shards: this.game.used, t0: performance.now() }
+    this.game.used = []
+  }
+  /** Shards still on the crown. */
+  get crownLeft() { return this.game ? SHARDS.length - this.game.used.length : SHARDS.length }
+  /** Take aim at a (moving) point: eyes lock on, the next shard glows and trembles. Returns its colour. */
+  gameAim(target: () => Pt): string {
+    const g = this.game
+    if (!g) return SHARDS[2].col
+    const order = target().x >= this.x ? [2, 3, 1, 0] : [1, 0, 2, 3]
+    const i = order.find((n) => !g.used.includes(n)) ?? 2
+    g.charge = i; g.chargeAt = performance.now(); g.look = target
+    this.wake(true)
+    this.setExpr('listening', 1400)
+    this.tiltV += (target().x < this.x ? 1 : -1) * 1.6 // lean back to take aim
+    return SHARDS[i].col
+  }
+  /** Let go: the glowing shard leaves the crown. Returns where it starts and its colour. */
+  gameLaunch(): { from: Pt; col: string; shard: number } {
+    const g = this.game!
+    const i = g.charge >= 0 ? g.charge : 2
+    const from = this.crownPoint(i)
+    g.used.push(i); g.charge = -1
+    const dir = (g.look?.().x ?? innerWidth) < this.x ? -1 : 1
+    this.vx -= dir * 170; this.boopV += 6; this.spinV -= dir * 2.5 // recoil
+    this.emitAt(from.x, from.y, 5, 110, [SHARDS[i].col, '#f0abfc'])
+    return { from, col: SHARDS[i].col, shard: i }
+  }
+  /** Keep Zad's eyes on something (the flying prism, the visitor's slingshot), or let go with null. */
+  gameLook(target: (() => Pt) | null) { if (this.game) this.game.look = target }
+  /** How Zad feels about what just happened. */
+  gameReact(kind: 'zad-bullseye' | 'zad-hit' | 'zad-miss' | 'you-bullseye' | 'you-hit' | 'you-miss' | 'zad-wins' | 'you-win' | 'draw' | 'your-turn') {
+    this.wake(true)
+    switch (kind) {
+      case 'zad-bullseye': this.setExpr('happy', 1800); this.vy -= 240; this.spinV += 9; this.ringPulse = 1; this.emit(10); break
+      case 'zad-hit': this.setExpr('happy', 1100); this.vy -= 130; this.boopV += 5; this.emit(4); break
+      case 'zad-miss': this.setExpr('worried', 1600); this.tiltV += (Math.random() < 0.5 ? 1 : -1) * 2.6; window.setTimeout(() => { this.spreadV += 3 }, 500); break
+      case 'you-bullseye': this.setExpr('surprised', 800); this.vy -= 90; window.setTimeout(() => { this.setExpr('happy', 1400); this.emit(8); this.spreadV += 4 }, 650); break
+      case 'you-hit': this.setExpr('happy', 900); this.tiltV += 1.8; break
+      case 'you-miss': this.setExpr('happy', 700); this.tiltV -= 2.2; this.boopV += 3; break
+      case 'zad-wins': this.setExpr('happy', 2600); this.spinV = 16; this.vy -= 260; this.spreadV = 9; this.emit(18); window.setTimeout(() => this.emit(12), 500); break
+      case 'you-win': this.setExpr('surprised', 700); window.setTimeout(() => { this.setExpr('happy', 2200); this.vy -= 160; this.tiltV += 2.6; this.emit(14) }, 600); break
+      case 'draw': this.setExpr('happy', 1600); this.spreadV = 7; this.emit(8); break
+      case 'your-turn': this.boopV += 4; this.tiltV -= 1.2; break
+    }
+  }
   say(text: string, ms = 3800, keepSelection = false) {
-    if (this.anchor || this.asleep) return
+    if (this.game || this.anchor || this.asleep) return
     if (!keepSelection) this.selection = null
     this.lastWhisper = performance.now()
     this.ambientShown = false
@@ -412,7 +488,7 @@ export class ZadEngine {
    * dizzier (longer, wobblier) and the lines escalate instead of repeating.
    */
   private dizzy() {
-    if (this.anchor || this.asleep || this.dragging || this.reduce || this.selection) return
+    if (this.game || this.anchor || this.asleep || this.dragging || this.reduce || this.selection) return
     const now = performance.now()
     if (this.lurk) { this.lastDizzy = now; this.setExpr('dizzy', 2200); this.shake = 1; this.spinV = 8; this.peekUntil = now + 2200; return }
     const already = this.expr === 'dizzy'
@@ -504,7 +580,7 @@ export class ZadEngine {
     return !!pt && pt.x > m && pt.x < innerWidth - m && pt.y > this.o.topOffset() + 60 && pt.y < innerHeight - 90
   }
   private wander() {
-    if (this.motion === 'docked' || this.anchor || this.dragging || this.asleep || this.selection || this.lurk || this.seated || this.shot) return
+    if (this.motion === 'docked' || this.anchor || this.dragging || this.asleep || this.selection || this.lurk || this.seated || this.shot || this.game) return
     const options: Perch[] = []
     document.querySelectorAll<HTMLElement>('main [data-perch], main h2:not(.no-perch)').forEach((el) => {
       const kind = (el.dataset.perch as Perch['kind']) || 'end'
@@ -543,7 +619,7 @@ export class ZadEngine {
   }
 
   private fidget() {
-    if (this.asleep || this.anchor || this.glide || this.reduce || this.dragging || this.shot) return
+    if (this.asleep || this.anchor || this.glide || this.reduce || this.dragging || this.shot || this.game) return
     const r = Math.random()
     if (r < 0.2) {
       // Look at something on the page for a moment
@@ -591,7 +667,7 @@ export class ZadEngine {
     on('touchend', userScrolled, { passive: true }) // a fling keeps scrolling after the finger lifts
     on('keydown', (e) => { if (['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', ' ', 'End', 'Home'].includes((e as KeyboardEvent).key)) userScrolled() })
     on('pointerdown', (e) => {
-      if (this.o.stage.contains(e.target as Node)) return
+      if (this.game || this.o.stage.contains(e.target as Node)) return
       this.glance = { x: e.clientX, y: e.clientY, until: performance.now() + 1200 }
     }, { passive: true })
     on('scroll', () => {
@@ -619,12 +695,14 @@ export class ZadEngine {
 
     const st = this.o.stage
     const down = (e: PointerEvent) => {
+      if (this.game) return
       e.preventDefault(); st.setPointerCapture(e.pointerId)
       this.dragging = true; this.dragged = false; this.glide = null
       this.dragStart = { x: e.clientX, y: e.clientY, dx: e.clientX - this.x, dy: e.clientY - this.y }
       this.vx = this.vy = 0; this.wake(true)
     }
     const up = (e: PointerEvent) => {
+      if (this.game) return
       if (!this.dragging) return
       this.dragging = false
       if (st.hasPointerCapture(e.pointerId)) st.releasePointerCapture(e.pointerId)
@@ -654,7 +732,7 @@ export class ZadEngine {
     const cancel = () => { this.dragging = false }
     const enter = () => { this.hover = true; this.hoverSince = performance.now(); this.engage() }
     const leave = () => { this.hover = false; this.hoverSince = 0 }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.boopV = 8; this.o.onActivate() } }
+    const key = (e: KeyboardEvent) => { if (this.game) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.boopV = 8; this.o.onActivate() } }
     st.addEventListener('pointerdown', down); st.addEventListener('pointerup', up); st.addEventListener('pointercancel', cancel)
     st.addEventListener('pointerenter', enter); st.addEventListener('pointerleave', leave); st.addEventListener('keydown', key)
     this.cleanup.push(() => { st.removeEventListener('pointerdown', down); st.removeEventListener('pointerup', up); st.removeEventListener('pointercancel', cancel); st.removeEventListener('pointerenter', enter); st.removeEventListener('pointerleave', leave); st.removeEventListener('keydown', key) })
@@ -725,6 +803,7 @@ export class ZadEngine {
 
   /** After scrolling settles in a new section, glide to its heading and say something about it. */
   private onScrollStop() {
+    if (this.game) return
     const sec = this.sectionCandidate
     if (!sec || sec === this.currentSection) return
     this.currentSection = sec
@@ -760,7 +839,7 @@ export class ZadEngine {
     // Behaviour clock
     const idle = now - this.lastActive
     if (!this.asleep && !this.yawned && idle > 170000 && !this.anchor) { this.yawned = true; this.chime('Getting sleepy... move the mouse if you need me.', 4000) }
-    if (!this.asleep && idle > 180000 && !this.anchor && !this.dragging) this.sleep()
+    if (!this.asleep && idle > 180000 && !this.anchor && !this.dragging && !this.game) this.sleep()
     if (idle < 1000) this.yawned = false
     if (now > this.nextTip) {
       this.nextTip = now + rand(50000, 80000)
@@ -773,7 +852,7 @@ export class ZadEngine {
     }
     // Notice a nearby cursor, and sometimes dodge a fast one
     const pd = Math.hypot(this.px - this.x, this.py - this.y)
-    if (!this.dragging && !this.anchor && !this.hover && pd < 140 && !this.asleep && !this.lurk) {
+    if (!this.dragging && !this.anchor && !this.hover && pd < 140 && !this.asleep && !this.lurk && !this.game) {
       if (this.expr === 'idle') this.expr = 'listening'
       const sp = Math.hypot(this.pv.x, this.pv.y)
       if (sp > 1400 && now - this.lastDodge > 8000 && Math.random() < 0.35 && !this.isSmall()) {
@@ -796,14 +875,20 @@ export class ZadEngine {
     this.assemble = Math.min(1, this.assemble + dt * 0.9)
 
     // The home card seat applies only when nothing more important is going on.
-    const seatPt = !this.excursion && !this.anchor && !this.lurk && !this.dragging ? this.seatPoint() : null
+    const seatPt = !this.game && !this.excursion && !this.anchor && !this.lurk && !this.dragging ? this.seatPoint() : null
     this.setSeated(Boolean(seatPt))
     // Target: a guided excursion, the panel corner, a perch (tracks its element while scrolling), or dock
+    if (this.game) {
+      // Stand at home with a gentle sway, eyes on whatever the game points at.
+      this.tx = this.game.home.x; this.ty = this.game.home.y
+      const lk = this.game.look?.()
+      if (lk) this.glance = { x: lk.x, y: lk.y, until: now + 400 }
+    }
     if (this.excursion && now > this.excursion.until) {
       this.excursion = null
       if (this.anchor) { const fx = this.x, fy = this.y; this.tx = clamp(this.anchor.left - 40, 70, innerWidth - 70); this.ty = clamp(this.anchor.top + 10, this.o.topOffset() + 50, innerHeight - 70); this.startGlideFast(fx, fy) }
     }
-    if (this.excursion) {
+    if (this.game) { /* positioned above */ } else if (this.excursion) {
       const pt = this.perchPoint({ el: this.excursion.el, kind: 'beside' })
       if (pt) { this.tx = pt.x; this.ty = clamp(pt.y, this.o.topOffset() + 60, innerHeight - 80) }
     } else if (this.anchor) {
@@ -923,7 +1008,7 @@ export class ZadEngine {
   /** Play only when nothing else is going on; otherwise try again shortly. */
   private tryShot(now: number) {
     const lastScroll = this.scrollSamples[this.scrollSamples.length - 1]?.t ?? 0
-    const busy = this.reduce || this.motion === 'docked' || this.anchor || this.excursion || this.dragging || this.asleep || this.lurk
+    const busy = this.reduce || this.game || this.motion === 'docked' || this.anchor || this.excursion || this.dragging || this.asleep || this.lurk
       || this.selection || this.glide || this.hover || this.expr === 'dizzy' || now - this.lastDizzy < 3000 || now < this.talkUntil
       || !this.o.whisper.classList.contains('hide') || now - lastScroll < 1500
     if (this.shots.n >= 6) { this.nextShot = Infinity; return }
@@ -957,6 +1042,21 @@ export class ZadEngine {
   }
   /** How the launched crown shard looks: glowing and lifted while aiming, gone, then growing back. */
   private crownShard(i: number): { scale: number; lift: number; glow: number; turn: number } {
+    const now = performance.now()
+    const g = this.game
+    if (g?.used.includes(i)) return { scale: 0, lift: 0, glow: 0, turn: 0 }
+    if (g && g.charge === i) {
+      const k = (now - g.chargeAt) / 1000, c = Math.min(1, k / 0.9)
+      return { scale: 1 + c * 0.25, lift: c * 10, glow: 0.5 + c * 0.5 + Math.sin(k * 30) * 0.15 * c, turn: Math.sin(k * 40) * 0.06 * c }
+    }
+    const rg = this.regrow
+    if (rg && rg.shards.includes(i)) {
+      const k = (now - rg.t0) / 1000 - rg.shards.indexOf(i) * 0.12 // one after another
+      if (k < 0) return { scale: 0, lift: 0, glow: 0, turn: 0 }
+      const p = Math.min(1, k / 0.6)
+      if (p >= 1 && rg.shards.every((_, n) => (now - rg.t0) / 1000 - n * 0.12 >= 0.6)) this.regrow = null
+      return { scale: Math.max(0, easeOutBack(p)), lift: 0, glow: 1 - p, turn: 0 }
+    }
     const sh = this.shot
     if (!sh || sh.shard !== i) return { scale: 1, lift: 0, glow: 0, turn: 0 }
     const k = (performance.now() - sh.t0) / 1000
@@ -1035,6 +1135,7 @@ export class ZadEngine {
         this.floatText(hat ? 'Hat trick!' : HIT_LINES[Math.floor(Math.random() * HIT_LINES.length)], sh.tx, sh.ty - sh.r - 16, dark ? '#f0abfc' : '#9333ea', hat ? 20 : 17)
         this.setExpr('happy', 1800); this.vy -= 240; this.spinV += 9; this.ringPulse = 1; this.emit(8)
         sh.phase = 'result'; sh.t0 = now
+        window.dispatchEvent(new CustomEvent('zad:practice', { detail: { hit: true } }))
       } else if (!sh.hit && u >= 0.8 && !sh.poofAt) {
         // Whoosh, right past it.
         sh.wobble = 1; sh.poofAt = now + 1100
@@ -1063,26 +1164,12 @@ export class ZadEngine {
     if (sh.gone < 1) {
       const appear = sh.phase === 'appear' ? easeOutElastic(Math.min(1, (now - sh.t0) / 550)) : 1
       const laugh = sh.poofAt && sh.gone === 0 ? Math.abs(Math.sin(now / 70)) * 4 : 0
-      const sc = appear * (1 - sh.gone), r = sh.r
+      const sc = appear * (1 - sh.gone)
       c.save()
       c.translate(sh.tx + Math.sin(now / 45) * sh.wobble * 7, sh.ty + Math.sin(now / 420) * 4 - laugh)
       c.rotate(Math.sin(now / 60) * sh.wobble * 0.35 + Math.sin(now / 900) * 0.08)
       c.scale(sc, sc)
-      c.shadowColor = '#c084fc'; c.shadowBlur = 18
-      c.fillStyle = dark ? 'rgba(49,46,129,.55)' : 'rgba(237,233,254,.85)'
-      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill()
-      c.shadowBlur = 0
-      const rim = c.createLinearGradient(-r, -r, r, r)
-      rim.addColorStop(0, '#38bdf8'); rim.addColorStop(0.5, '#c084fc'); rim.addColorStop(1, '#f472b6')
-      c.strokeStyle = rim; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke()
-      c.strokeStyle = dark ? 'rgba(125,211,252,.9)' : 'rgba(2,132,199,.85)'; c.lineWidth = 2
-      c.beginPath(); c.arc(0, 0, r * 0.62, 0, Math.PI * 2); c.stroke()
-      c.fillStyle = '#f472b6'; c.shadowColor = '#f472b6'; c.shadowBlur = 10
-      c.beginPath(); c.arc(0, 0, r * 0.28, 0, Math.PI * 2); c.fill(); c.shadowBlur = 0
-      // A small twinkle on the rim.
-      const tw = now / 500
-      c.fillStyle = '#fff'; c.globalAlpha = 0.5 + 0.5 * Math.sin(tw * 3)
-      c.beginPath(); c.arc(Math.cos(tw) * r, Math.sin(tw) * r, 1.8, 0, Math.PI * 2); c.fill()
+      drawTarget(c, sh.r, dark, now)
       c.restore()
     }
     // The flying shard: the same faceted prism as on Zad's crown, bigger, tip
@@ -1090,32 +1177,8 @@ export class ZadEngine {
     const pj = sh.proj
     if (pj && pj.alpha > 0) {
       const s = SHARDS[sh.shard], k = this.isSmall() ? 1.05 : 1.3 // canvas units to px: about 30px long
-      const h = pj.hist
-      if (h.length > 1) {
-        const tail = h[0], grad = c.createLinearGradient(tail.x, tail.y, pj.x, pj.y)
-        grad.addColorStop(0, 'rgba(240,171,252,0)'); grad.addColorStop(0.6, s.col + '88'); grad.addColorStop(1, s.col)
-        c.save(); c.globalAlpha = pj.alpha; c.lineCap = 'round'; c.lineJoin = 'round'
-        c.strokeStyle = grad; c.lineWidth = 4 * k
-        c.beginPath(); c.moveTo(tail.x, tail.y); for (const p of h) c.lineTo(p.x, p.y); c.lineTo(pj.x, pj.y); c.stroke()
-        c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2
-        c.beginPath(); c.moveTo(h[Math.floor(h.length / 2)].x, h[Math.floor(h.length / 2)].y); for (const p of h.slice(Math.floor(h.length / 2))) c.lineTo(p.x, p.y); c.lineTo(pj.x, pj.y); c.stroke()
-        c.restore()
-      }
-      // Spinning on its long axis: the two facets trade width and colour.
-      const cs = Math.cos(pj.spin), front = cs >= 0
-      const wl = s.w * (0.3 + 0.7 * Math.abs(cs)), wr = s.w * (0.3 + 0.7 * Math.abs(Math.sin(pj.spin)))
-      const top = -s.h * 0.62, bot = s.h * 0.5
-      c.save(); c.translate(pj.x, pj.y); c.rotate(pj.ang + Math.PI / 2); c.scale(k, k); c.globalAlpha = pj.alpha
-      c.shadowColor = s.col; c.shadowBlur = 6
-      c.beginPath(); c.moveTo(0, top); c.lineTo(wl, 0); c.lineTo(0, bot); c.closePath(); c.fillStyle = front ? s.col : '#312e81'; c.fill()
-      c.shadowBlur = 0
-      c.beginPath(); c.moveTo(0, top); c.lineTo(0, bot); c.lineTo(-wr, 0); c.closePath(); c.fillStyle = front ? '#312e81' : s.col; c.fill()
-      // Crisp facet edges and a glint near the tip.
-      c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 0.9; c.lineJoin = 'round'
-      c.beginPath(); c.moveTo(0, top); c.lineTo(wl, 0); c.lineTo(0, bot); c.lineTo(-wr, 0); c.closePath(); c.moveTo(0, top); c.lineTo(0, bot); c.stroke()
-      c.fillStyle = 'rgba(255,255,255,.85)'
-      c.beginPath(); c.moveTo(0, top + 1.5); c.lineTo(wl * 0.45, top * 0.45); c.lineTo(0, top * 0.35); c.closePath(); c.fill()
-      c.restore()
+      drawStreak(c, pj.hist, pj, s.col, k, pj.alpha)
+      drawPrism(c, { x: pj.x, y: pj.y, ang: pj.ang, spin: pj.spin, k, alpha: pj.alpha }, s)
     }
   }
 
