@@ -168,13 +168,13 @@ export class ZadEngine {
   heard() { this.engage(); this.wake(true); this.boopV += 7; this.vy -= 120; this.spreadV += 3 }
   /**
    * Fly out to an element, shine the beam on it, then return (to the chat
-   * panel's corner if it is open). On small screens Zad beams from where it is.
+   * panel's corner if it is open).
    */
   guide(el: Element, ms = 3600) {
     this.wake(true)
     this.lookEl = el
     this.beam = { el, until: performance.now() + ms }
-    if (this.isSmall() || this.reduce) return
+    if (this.reduce) return
     const fx = this.x, fy = this.y
     this.excursion = { el, until: performance.now() + ms + 400 }
     const pt = this.perchPoint({ el, kind: 'beside' })
@@ -194,7 +194,7 @@ export class ZadEngine {
     this.y = this.o.topOffset() + rand(60, 180)
     this.vx = this.vy = 0; this.glide = null
     const h1 = document.querySelector('main h1')
-    const p: Perch | null = h1 && !this.isSmall() ? { el: h1, kind: 'end' } : null
+    const p: Perch | null = h1 ? { el: h1, kind: 'end' } : null
     const pt = p ? this.perchPoint(p) : null
     if (p && pt && this.visible(pt)) { this.perch = p; this.tx = pt.x; this.ty = pt.y } else { this.perch = null; this.dockTarget() }
     this.startGlideFast(this.x, this.y)
@@ -305,7 +305,7 @@ export class ZadEngine {
     if (!ambient) return
     this.ambientShown = false
     if (this.engaged) { this.chat.ignored = 0 }
-    else if (++this.chat.ignored >= 2 && this.talkLevel !== 'chatty') { this.chat.ignored = 0; store.set('zad-talk', this.chat); this.goLurk(undefined, 'ignored'); return }
+    else if (++this.chat.ignored >= 2 && this.talkLevel !== 'chatty' && !this.isSmall()) { this.chat.ignored = 0; store.set('zad-talk', this.chat); this.goLurk(undefined, 'ignored'); return }
     store.set('zad-talk', this.chat)
   }
   /** The visitor paid attention (hovered or clicked Zad or its bubble, or asked something). */
@@ -453,18 +453,21 @@ export class ZadEngine {
       const range = document.createRange(); range.selectNodeContents(p.el)
       const rects = range.getClientRects(); const last = rects[rects.length - 1]
       if (!last) return null
-      return { x: last.right + 76, y: last.top + last.height / 2 }
+      return { x: last.right + (this.isSmall() ? 50 : 76), y: last.top + last.height / 2 }
     }
     if (p.kind === 'beside') {
+      // Phones have no room beside a paragraph: sit just above its top-right corner.
+      if (this.isSmall()) return { x: clamp(r.right - 34, 50, innerWidth - 46), y: r.top - 28 }
       return r.right + 130 < innerWidth ? { x: r.right + 84, y: r.top + Math.min(r.height / 2, 60) } : { x: r.left - 84, y: r.top + Math.min(r.height / 2, 60) }
     }
     return { x: r.right - 44, y: r.top - 34 }
   }
   private visible(pt: { x: number; y: number } | null) {
-    return !!pt && pt.x > 90 && pt.x < innerWidth - 90 && pt.y > this.o.topOffset() + 60 && pt.y < innerHeight - 90
+    const m = this.isSmall() ? 40 : 90
+    return !!pt && pt.x > m && pt.x < innerWidth - m && pt.y > this.o.topOffset() + 60 && pt.y < innerHeight - 90
   }
   private wander() {
-    if (this.motion === 'docked' || this.anchor || this.dragging || this.asleep || this.isSmall() || this.selection || this.lurk || this.seated) return
+    if (this.motion === 'docked' || this.anchor || this.dragging || this.asleep || this.selection || this.lurk || this.seated) return
     const options: Perch[] = []
     document.querySelectorAll<HTMLElement>('main [data-perch], main h2:not(.no-perch)').forEach((el) => {
       const kind = (el.dataset.perch as Perch['kind']) || 'end'
@@ -486,12 +489,13 @@ export class ZadEngine {
     this.tx = pt.x; this.ty = pt.y
     this.startGlide(fx, fy)
   }
-  /** Smooth, unhurried travel along an arc. Speed about 130 px/s, 2.5 to 6 seconds. */
+  /** Smooth, unhurried travel along an arc: about 130 px/s (2.5 to 6 s), twice as quick on phones. */
   private startGlide(fx: number, fy: number) {
     if (this.reduce) { this.x = this.tx; this.y = this.ty; return }
     const dist = Math.hypot(this.tx - fx, this.ty - fy)
     if (dist < 8) return
-    this.glide = { fx, fy, t0: performance.now(), dur: clamp(dist / 130, 2.5, 6) * 1000, lift: Math.min(110, 30 + dist * 0.12) }
+    const dur = this.isSmall() ? clamp(dist / 260, 1.2, 3) : clamp(dist / 130, 2.5, 6)
+    this.glide = { fx, fy, t0: performance.now(), dur: dur * 1000, lift: Math.min(110, 30 + dist * 0.12) }
     this.vx = this.vy = 0
   }
   private startGlideFast(fx: number, fy: number) {
@@ -692,7 +696,7 @@ export class ZadEngine {
     if (this.expr === 'dizzy' || performance.now() - this.lastDizzy < 4500) return
     const ctx = sec.dataset.ctx ?? ''
     const heading = sec.querySelector('h2:not(.no-perch), h1')
-    if (heading && !this.isSmall()) {
+    if (heading) {
       const p: Perch = { el: heading, kind: 'end' }
       if (this.visible(this.perchPoint(p))) { this.goTo(p); this.scheduleWander() }
     }
@@ -771,7 +775,7 @@ export class ZadEngine {
       this.lurkTarget(now)
     } else if (seatPt) {
       this.tx = seatPt.x; this.ty = seatPt.y
-    } else if (this.perch && !this.isSmall()) {
+    } else if (this.perch) {
       const pt = this.perchPoint(this.perch)
       if (this.perch.kind === 'beside' || this.visible(pt)) { if (pt) { this.tx = pt.x; this.ty = clamp(pt.y, this.o.topOffset() + 60, innerHeight - 80) } }
       else this.goDock()
