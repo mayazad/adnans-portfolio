@@ -5,7 +5,21 @@
 export type Motion = 'lively' | 'calm' | 'docked'
 type Expr = 'idle' | 'thinking' | 'happy' | 'sleep' | 'surprised' | 'worried' | 'listening' | 'dizzy'
 type Perch = { el: Element; kind: 'end' | 'top' | 'beside' }
-type Particle = { kind: 'spark' | 'trail' | 'z'; x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; col: string }
+type Particle = { kind: 'spark' | 'trail' | 'z' | 'text' | 'ring'; x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; col: string; text?: string }
+type Pt = { x: number; y: number }
+/** Target practice: a target pops up across the screen and Zad fires a crown shard at it. */
+type Shot = {
+  phase: 'appear' | 'aim' | 'fly' | 'result' | 'regrow'
+  t0: number
+  tx: number; ty: number; r: number
+  hit: boolean
+  shard: number
+  p0: Pt; p1: Pt; p2: Pt; dur: number
+  /** The flying shard: position, heading, opacity; null once it is gone. */
+  proj: { x: number; y: number; ang: number; alpha: number; spin: number; hist: Pt[] } | null
+  /** Target state: wobble after a miss, and how far it has vanished (0 to 1). */
+  wobble: number; gone: number; poofAt: number
+}
 
 export type Talk = 'quiet' | 'balanced' | 'chatty'
 type Side = 'left' | 'right'
@@ -41,6 +55,20 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const easeInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2
 const COLS = ['#38bdf8', '#c084fc', '#f472b6', '#818cf8', '#f0abfc']
+// The four crown shards, in canvas units around Zad's centre.
+const SHARDS = [
+  { x: -34, y: -42, w: 9, h: 22, rot: -0.38, col: '#a855f7' },
+  { x: -14, y: -56, w: 8, h: 24, rot: -0.14, col: '#38bdf8' },
+  { x: 14, y: -56, w: 8, h: 24, rot: 0.14, col: '#e879f9' },
+  { x: 34, y: -42, w: 9, h: 22, rot: 0.38, col: '#818cf8' },
+]
+/** Canvas units to CSS pixels: the 360-unit canvas is shown at 176px. */
+const UNIT = 176 / 360
+const easeOutBack = (t: number) => 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2)
+const easeOutElastic = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1)
+const bez = (a: Pt, b: Pt, c: Pt, u: number): Pt => ({ x: (1 - u) * (1 - u) * a.x + 2 * (1 - u) * u * b.x + u * u * c.x, y: (1 - u) * (1 - u) * a.y + 2 * (1 - u) * u * b.y + u * u * c.y })
+const HIT_LINES = ['Bullseye!', 'Nailed it!', 'Prism power!', 'Sharp shooter!']
+const MISS_LINES = ['Whoops!', 'So close!', 'Missed by a shard!', 'Wind. Definitely wind.']
 
 export class ZadEngine {
   private o: ZadOptions
@@ -141,6 +169,14 @@ export class ZadEngine {
   private lastDizzyLine = ''
   private typeTimer = 0
   private arrivalTimer = 0
+  // Rendering: skip work that would not change anything on screen.
+  private fxClean = true
+  private lastStage = ''
+  private wpos = { left: NaN, top: NaN, side: '', tail: NaN, vis: '' }
+  // Target practice
+  private shot: Shot | null = null
+  private nextShot = performance.now() + rand(25000, 40000)
+  private shots = store.get<{ n: number; streak: number }>('zad-shots') ?? { n: 0, streak: 0 }
 
   constructor(o: ZadOptions) {
     this.o = o
@@ -182,6 +218,7 @@ export class ZadEngine {
   }
   /** Call after client-side navigation so Zad learns the new page's sections and rows. */
   pageChanged(line?: string) {
+    this.shot = null
     this.perch = null; this.beam = null; this.lookEl = null; this.currentSection = null; this.sectionsSeen.clear()
     this.scanPage(); this.scheduleWander(true)
     clearTimeout(this.arrivalTimer)
@@ -467,7 +504,7 @@ export class ZadEngine {
     return !!pt && pt.x > m && pt.x < innerWidth - m && pt.y > this.o.topOffset() + 60 && pt.y < innerHeight - 90
   }
   private wander() {
-    if (this.motion === 'docked' || this.anchor || this.dragging || this.asleep || this.selection || this.lurk || this.seated) return
+    if (this.motion === 'docked' || this.anchor || this.dragging || this.asleep || this.selection || this.lurk || this.seated || this.shot) return
     const options: Perch[] = []
     document.querySelectorAll<HTMLElement>('main [data-perch], main h2:not(.no-perch)').forEach((el) => {
       const kind = (el.dataset.perch as Perch['kind']) || 'end'
@@ -506,7 +543,7 @@ export class ZadEngine {
   }
 
   private fidget() {
-    if (this.asleep || this.anchor || this.glide || this.reduce || this.dragging) return
+    if (this.asleep || this.anchor || this.glide || this.reduce || this.dragging || this.shot) return
     const r = Math.random()
     if (r < 0.2) {
       // Look at something on the page for a moment
@@ -716,7 +753,7 @@ export class ZadEngine {
   // ---------------------------------------------------------------- loop
   private frame = (now: number) => {
     if (this.destroyed) return
-    const dt = Math.min(0.033, (now - this.last) / 1000); this.last = now
+    const dt = clamp((now - this.last) / 1000, 0, 0.033); this.last = now
     const t = now / 1000
     if (document.hidden) { this.raf = requestAnimationFrame(this.frame); return }
 
@@ -753,6 +790,8 @@ export class ZadEngine {
     // While lurking, now and then slide out to peek at the page, then tuck back in.
     if (this.lurk && !this.asleep && now > this.nextPeek) { this.nextPeek = now + rand(18000, 32000); this.peekUntil = now + 2400; this.glance = { x: innerWidth / 2, y: innerHeight / 2, until: now + 2400 } }
     if (now > this.nextFidget) { this.fidget(); this.nextFidget = now + rand(3000, 6000) }
+    if (this.shot) this.updateShot(now, dt)
+    else if (now > this.nextShot) this.tryShot(now)
     if (this.exprUntil && now > this.exprUntil) { this.exprUntil = 0; this.expr = this.asleep ? 'sleep' : 'idle' }
     this.assemble = Math.min(1, this.assemble + dt * 0.9)
 
@@ -835,7 +874,8 @@ export class ZadEngine {
       this.particles.push({ kind: 'trail', x: this.x + rand(-8, 8), y: this.y + rand(-8, 8), vx: -this.vx * 0.04, vy: -this.vy * 0.04, life: 0, max: 0.6, size: rand(2.5, 4.5), col: COLS[Math.floor(Math.random() * 3)] })
 
     const scale = this.isSmall() ? 0.7 : 0.9
-    this.o.stage.style.transform = `translate3d(${this.x.toFixed(1)}px, ${this.y.toFixed(1)}px, 0) scale(${scale})`
+    const stageT = `translate3d(${this.x.toFixed(1)}px, ${this.y.toFixed(1)}px, 0) scale(${scale})`
+    if (stageT !== this.lastStage) { this.o.stage.style.transform = stageT; this.lastStage = stageT }
     const lurkingNow = Boolean(this.lurk && !this.anchor && !this.excursion)
     if (this.o.stage.classList.contains('lurking') !== lurkingNow) this.o.stage.classList.toggle('lurking', lurkingNow)
     this.placeWhisper(scale)
@@ -849,7 +889,8 @@ export class ZadEngine {
     if (w.classList.contains('hide')) return
     // Only speak while visible: never leave a bubble floating without Zad.
     const offscreen = this.y < this.o.topOffset() + 10 || this.y > innerHeight + 10 || this.x < -40 || this.x > innerWidth + 40
-    w.style.visibility = offscreen ? 'hidden' : ''
+    const vis = offscreen ? 'hidden' : ''
+    if (vis !== this.wpos.vis) { w.style.visibility = vis; this.wpos.vis = vis }
     const r = 78 * scale
     let right = this.x > innerWidth * 0.52
     // Beside a paragraph: put the bubble on the far side, never over the text.
@@ -857,11 +898,225 @@ export class ZadEngine {
     const b = w.getBoundingClientRect(), ww = b.width || 220, wh = b.height || 38
     const left = clamp(right ? this.x - r - ww - 20 : this.x + r + 20, 12, innerWidth - ww - 12)
     const top = clamp(this.y - wh / 2 - 6, this.o.topOffset() + 8, innerHeight - wh - 12)
-    w.style.left = left + 'px'
-    w.style.top = top + 'px'
+    // Only touch the DOM when something moved, so a resting bubble costs nothing.
+    const wp = this.wpos, L = Math.round(left), T = Math.round(top)
+    if (L !== wp.left) { w.style.left = L + 'px'; wp.left = L }
+    if (T !== wp.top) { w.style.top = T + 'px'; wp.top = T }
     // The bubble's thought-dots point back at Zad.
-    w.dataset.side = left + ww / 2 < this.x ? 'w' : 'e'
-    w.style.setProperty('--tail-y', clamp(this.y - top, 18, wh - 18) + 'px')
+    const side = left + ww / 2 < this.x ? 'w' : 'e'
+    if (side !== wp.side) { w.dataset.side = side; wp.side = side }
+    const tail = Math.round(clamp(this.y - top, 18, wh - 18))
+    if (tail !== wp.tail) { w.style.setProperty('--tail-y', tail + 'px'); wp.tail = tail }
+  }
+
+  // ---------------------------------------------------------------- target practice
+  // Now and then, when Zad is idle, a target pops up on the other side of the
+  // screen. Zad aims and fires a crown shard at it: a hit shatters the target
+  // and Zad celebrates; a miss sails past, the target wobbles and Zad looks
+  // sheepish. Either way the shard grows back. No speech bubble, so it never
+  // uses up Zad's talk budget.
+
+  private scheduleShot() {
+    const [a, b] = this.motion === 'lively' ? [45000, 75000] : [70000, 110000]
+    this.nextShot = performance.now() + rand(a, b)
+  }
+  /** Play only when nothing else is going on; otherwise try again shortly. */
+  private tryShot(now: number) {
+    const lastScroll = this.scrollSamples[this.scrollSamples.length - 1]?.t ?? 0
+    const busy = this.reduce || this.motion === 'docked' || this.anchor || this.excursion || this.dragging || this.asleep || this.lurk
+      || this.selection || this.glide || this.hover || this.expr === 'dizzy' || now - this.lastDizzy < 3000 || now < this.talkUntil
+      || !this.o.whisper.classList.contains('hide') || now - lastScroll < 1500
+    if (this.shots.n >= 6) { this.nextShot = Infinity; return }
+    if (busy || !this.startShot(now)) this.nextShot = now + rand(5000, 9000)
+  }
+  /** Starts the act. `hit` forces the outcome (for testing); returns false if there is no room. */
+  private startShot(now: number, hit?: boolean) {
+    const small = this.isSmall()
+    const left = this.x > innerWidth / 2 // the target appears on the other side, above Zad
+    const tx = innerWidth * (left ? rand(0.16, 0.36) : rand(0.64, 0.84))
+    const top = this.o.topOffset() + 70
+    const low = Math.min(this.y - 90, innerHeight * 0.55)
+    const ty = low > top ? rand(top, low) : top + rand(0, 30)
+    if (ty > innerHeight - 80 || Math.hypot(tx - this.x, ty - this.y) < 160) return false
+    // Better aim after a miss: Zad is determined.
+    const odds = this.shots.streak < 0 ? 0.75 : 0.6
+    const shard = left ? (Math.random() < 0.7 ? 1 : 0) : (Math.random() < 0.7 ? 2 : 3)
+    const p0 = { x: 0, y: 0 }
+    this.shot = { phase: 'appear', t0: now, tx, ty, r: small ? 17 : 21, hit: hit ?? Math.random() < odds, shard, p0, p1: p0, p2: p0, dur: 0, proj: null, wobble: 0, gone: 0, poofAt: 0 }
+    this.wake(true)
+    this.setExpr('surprised', 700)
+    this.vy -= 120; this.boopV += 4
+    this.glance = { x: tx, y: ty, until: now + 3200 }
+    this.emitAt(tx, ty, 6, 90)
+    return true
+  }
+  /** Where a crown shard sits on screen right now. */
+  private crownPoint(i: number): Pt {
+    const k = UNIT * (this.isSmall() ? 0.7 : 0.9), sh = SHARDS[i]
+    return { x: this.x + sh.x * k, y: this.y + sh.y * k }
+  }
+  /** How the launched crown shard looks: glowing and lifted while aiming, gone, then growing back. */
+  private crownShard(i: number): { scale: number; lift: number; glow: number; turn: number } {
+    const sh = this.shot
+    if (!sh || sh.shard !== i) return { scale: 1, lift: 0, glow: 0, turn: 0 }
+    const k = (performance.now() - sh.t0) / 1000
+    if (sh.phase === 'appear') return { scale: 1, lift: 0, glow: Math.min(1, k * 1.5) * 0.4, turn: 0 }
+    if (sh.phase === 'aim') { const c = Math.min(1, k / 0.9); return { scale: 1 + c * 0.25, lift: c * 10, glow: 0.5 + c * 0.5 + Math.sin(k * 30) * 0.15 * c, turn: Math.sin(k * 40) * 0.06 * c } }
+    if (sh.phase === 'regrow') { const g = Math.min(1, k / 0.6); return { scale: Math.max(0, easeOutBack(g)), lift: 0, glow: 1 - g, turn: 0 } }
+    return { scale: 0, lift: 0, glow: 0, turn: 0 }
+  }
+  private emitAt(x: number, y: number, n: number, speed: number, cols = COLS) {
+    if (this.reduce) return
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, Math.PI * 2), v = rand(speed * 0.4, speed)
+      this.particles.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.3, life: 0, max: rand(0.5, 1.1), size: rand(2.5, 5), col: cols[i % cols.length] })
+    }
+  }
+  private floatText(text: string, x: number, y: number, col: string, size = 17) {
+    if (this.talkLevel === 'quiet') return
+    this.particles.push({ kind: 'text', x, y, vx: 0, vy: -34, life: 0, max: 1.5, size: this.isSmall() ? size - 2 : size, col, text })
+  }
+  private updateShot(now: number, dt: number) {
+    const sh = this.shot!
+    const el = now - sh.t0
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark'
+    // Interrupted (chat opened, dragged, shooed, sent to sleep, guiding): the target poofs and the shard grows back.
+    if ((this.anchor || this.dragging || this.excursion || this.asleep || this.lurk) && sh.phase !== 'regrow') {
+      if (sh.gone < 1) this.emitAt(sh.tx, sh.ty, 8, 120)
+      sh.gone = 1; sh.proj = null; sh.phase = 'regrow'; sh.t0 = now
+      return
+    }
+    sh.wobble = Math.max(0, sh.wobble - dt * 0.9)
+    if (sh.phase === 'appear' && el > 650) {
+      sh.phase = 'aim'; sh.t0 = now
+      this.setExpr('listening', 1200)
+      this.tiltV += (sh.tx < this.x ? 1 : -1) * 1.6 // lean back to take aim
+    } else if (sh.phase === 'aim') {
+      if (!this.reduce && Math.random() < dt * 14) { const c = this.crownPoint(sh.shard); this.particles.push({ kind: 'trail', x: c.x + rand(-10, 10), y: c.y + rand(-10, 10), vx: 0, vy: -30, life: 0, max: 0.45, size: rand(2, 3.5), col: SHARDS[sh.shard].col }) }
+      if (el > 950) {
+        // Fire along an arc. A miss is aimed past the target, beside it.
+        const p0 = this.crownPoint(sh.shard), dir = sh.tx < p0.x ? -1 : 1
+        const side = Math.random() < 0.5 ? -1 : 1
+        const p2 = sh.hit ? { x: sh.tx, y: sh.ty } : { x: sh.tx + dir * rand(30, 50), y: sh.ty + side * rand(sh.r + 18, sh.r + 34) }
+        const dist = Math.hypot(p2.x - p0.x, p2.y - p0.y)
+        sh.p0 = p0; sh.p2 = p2; sh.p1 = { x: (p0.x + p2.x) / 2, y: Math.min(p0.y, p2.y) - clamp(dist * 0.35, 60, 160) }
+        sh.dur = clamp(dist / 760, 0.5, 0.95) * 1000
+        sh.proj = { x: p0.x, y: p0.y, ang: Math.atan2(p2.y - p0.y, p2.x - p0.x), alpha: 1, spin: 0, hist: [] }
+        sh.phase = 'fly'; sh.t0 = now
+        this.vx -= dir * 170; this.boopV += 6; this.spinV -= dir * 2.5 // recoil
+        this.emitAt(p0.x, p0.y, 5, 110, [SHARDS[sh.shard].col, '#f0abfc'])
+        this.glance = { x: sh.tx, y: sh.ty, until: now + sh.dur + 600 }
+      }
+    } else if (sh.phase === 'fly') {
+      // A miss keeps flying past the target and fades out.
+      const u = Math.max(0, el / sh.dur), end = sh.hit ? 1 : 1.45
+      if (sh.proj) {
+        const q = bez(sh.p0, sh.p1, sh.p2, Math.min(u, end))
+        sh.proj.ang = Math.atan2(q.y - sh.proj.y, q.x - sh.proj.x) || sh.proj.ang
+        sh.proj.x = q.x; sh.proj.y = q.y
+        sh.proj.alpha = u > 1 ? Math.max(0, 1 - (u - 1) / (end - 1)) : 1
+        // Remember the recent path for the streak, and spin the prism on its long axis.
+        sh.proj.hist.push({ x: q.x, y: q.y }); if (sh.proj.hist.length > 14) sh.proj.hist.shift()
+        sh.proj.spin += dt * 16
+        // A little glitter shed along the way.
+        if (!this.reduce && Math.random() < 0.3) this.particles.push({ kind: 'spark', x: q.x, y: q.y, vx: rand(-40, 40), vy: rand(-60, 10), life: 0, max: rand(0.35, 0.6), size: rand(1.4, 2.4), col: Math.random() < 0.5 ? SHARDS[sh.shard].col : '#f0abfc' })
+      }
+      if (sh.hit && u >= 1) {
+        // Bullseye: the target shatters.
+        sh.proj = null; sh.gone = 1
+        this.emitAt(sh.tx, sh.ty, 22, 260)
+        this.particles.push({ kind: 'ring', x: sh.tx, y: sh.ty, vx: 0, vy: 0, life: 0, max: 0.6, size: sh.r, col: '#f0abfc' })
+        this.particles.push({ kind: 'ring', x: sh.tx, y: sh.ty, vx: 0, vy: 0, life: 0, max: 0.8, size: sh.r * 0.5, col: '#38bdf8' })
+        this.shots.n++
+        this.shots.streak = Math.max(0, this.shots.streak) + 1
+        const hat = this.shots.streak >= 3
+        if (hat) { this.shots.streak = 0; this.emitAt(sh.tx, sh.ty, 26, 340, ['#fde68a', '#f472b6', '#38bdf8', '#c084fc']) }
+        store.set('zad-shots', this.shots)
+        this.floatText(hat ? 'Hat trick!' : HIT_LINES[Math.floor(Math.random() * HIT_LINES.length)], sh.tx, sh.ty - sh.r - 16, dark ? '#f0abfc' : '#9333ea', hat ? 20 : 17)
+        this.setExpr('happy', 1800); this.vy -= 240; this.spinV += 9; this.ringPulse = 1; this.emit(8)
+        sh.phase = 'result'; sh.t0 = now
+      } else if (!sh.hit && u >= 0.8 && !sh.poofAt) {
+        // Whoosh, right past it.
+        sh.wobble = 1; sh.poofAt = now + 1100
+        this.shots.n++; this.shots.streak = -1; store.set('zad-shots', this.shots)
+        this.floatText(MISS_LINES[Math.floor(Math.random() * MISS_LINES.length)], sh.tx, sh.ty - sh.r - 16, dark ? '#7dd3fc' : '#0369a1')
+        this.setExpr('worried', 1700); this.tiltV += (Math.random() < 0.5 ? 1 : -1) * 2.6
+        window.setTimeout(() => { if (this.shot === sh) this.spreadV += 3 }, 600) // sheepish shrug
+      }
+      if (!sh.hit && u >= end) { sh.proj = null; sh.phase = 'result'; sh.t0 = now }
+    } else if (sh.phase === 'result') {
+      // After a miss the target bounces as if laughing, then poofs away.
+      if (sh.poofAt && now > sh.poofAt && sh.gone === 0) { sh.gone = 0.001; this.emitAt(sh.tx, sh.ty, 10, 120) }
+      if (sh.gone > 0 && sh.gone < 1) sh.gone = Math.min(1, sh.gone + dt * 3)
+      if (el > (sh.hit ? 700 : 1100) && sh.gone >= 1) {
+        sh.phase = 'regrow'; sh.t0 = now
+        const c = this.crownPoint(sh.shard); this.emitAt(c.x, c.y, 5, 80, [SHARDS[sh.shard].col])
+      }
+    } else if (sh.phase === 'regrow' && el > 650) {
+      this.shot = null
+      this.scheduleShot()
+    }
+  }
+  private drawShot(c: CanvasRenderingContext2D, dark: boolean) {
+    const sh = this.shot!, now = performance.now()
+    // The target: prism rings with a glowing centre, bobbing in place.
+    if (sh.gone < 1) {
+      const appear = sh.phase === 'appear' ? easeOutElastic(Math.min(1, (now - sh.t0) / 550)) : 1
+      const laugh = sh.poofAt && sh.gone === 0 ? Math.abs(Math.sin(now / 70)) * 4 : 0
+      const sc = appear * (1 - sh.gone), r = sh.r
+      c.save()
+      c.translate(sh.tx + Math.sin(now / 45) * sh.wobble * 7, sh.ty + Math.sin(now / 420) * 4 - laugh)
+      c.rotate(Math.sin(now / 60) * sh.wobble * 0.35 + Math.sin(now / 900) * 0.08)
+      c.scale(sc, sc)
+      c.shadowColor = '#c084fc'; c.shadowBlur = 18
+      c.fillStyle = dark ? 'rgba(49,46,129,.55)' : 'rgba(237,233,254,.85)'
+      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill()
+      c.shadowBlur = 0
+      const rim = c.createLinearGradient(-r, -r, r, r)
+      rim.addColorStop(0, '#38bdf8'); rim.addColorStop(0.5, '#c084fc'); rim.addColorStop(1, '#f472b6')
+      c.strokeStyle = rim; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke()
+      c.strokeStyle = dark ? 'rgba(125,211,252,.9)' : 'rgba(2,132,199,.85)'; c.lineWidth = 2
+      c.beginPath(); c.arc(0, 0, r * 0.62, 0, Math.PI * 2); c.stroke()
+      c.fillStyle = '#f472b6'; c.shadowColor = '#f472b6'; c.shadowBlur = 10
+      c.beginPath(); c.arc(0, 0, r * 0.28, 0, Math.PI * 2); c.fill(); c.shadowBlur = 0
+      // A small twinkle on the rim.
+      const tw = now / 500
+      c.fillStyle = '#fff'; c.globalAlpha = 0.5 + 0.5 * Math.sin(tw * 3)
+      c.beginPath(); c.arc(Math.cos(tw) * r, Math.sin(tw) * r, 1.8, 0, Math.PI * 2); c.fill()
+      c.restore()
+    }
+    // The flying shard: the same faceted prism as on Zad's crown, bigger, tip
+    // first, spinning on its long axis, with a thin prism streak behind it.
+    const pj = sh.proj
+    if (pj && pj.alpha > 0) {
+      const s = SHARDS[sh.shard], k = this.isSmall() ? 1.05 : 1.3 // canvas units to px: about 30px long
+      const h = pj.hist
+      if (h.length > 1) {
+        const tail = h[0], grad = c.createLinearGradient(tail.x, tail.y, pj.x, pj.y)
+        grad.addColorStop(0, 'rgba(240,171,252,0)'); grad.addColorStop(0.6, s.col + '88'); grad.addColorStop(1, s.col)
+        c.save(); c.globalAlpha = pj.alpha; c.lineCap = 'round'; c.lineJoin = 'round'
+        c.strokeStyle = grad; c.lineWidth = 4 * k
+        c.beginPath(); c.moveTo(tail.x, tail.y); for (const p of h) c.lineTo(p.x, p.y); c.lineTo(pj.x, pj.y); c.stroke()
+        c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2
+        c.beginPath(); c.moveTo(h[Math.floor(h.length / 2)].x, h[Math.floor(h.length / 2)].y); for (const p of h.slice(Math.floor(h.length / 2))) c.lineTo(p.x, p.y); c.lineTo(pj.x, pj.y); c.stroke()
+        c.restore()
+      }
+      // Spinning on its long axis: the two facets trade width and colour.
+      const cs = Math.cos(pj.spin), front = cs >= 0
+      const wl = s.w * (0.3 + 0.7 * Math.abs(cs)), wr = s.w * (0.3 + 0.7 * Math.abs(Math.sin(pj.spin)))
+      const top = -s.h * 0.62, bot = s.h * 0.5
+      c.save(); c.translate(pj.x, pj.y); c.rotate(pj.ang + Math.PI / 2); c.scale(k, k); c.globalAlpha = pj.alpha
+      c.shadowColor = s.col; c.shadowBlur = 6
+      c.beginPath(); c.moveTo(0, top); c.lineTo(wl, 0); c.lineTo(0, bot); c.closePath(); c.fillStyle = front ? s.col : '#312e81'; c.fill()
+      c.shadowBlur = 0
+      c.beginPath(); c.moveTo(0, top); c.lineTo(0, bot); c.lineTo(-wr, 0); c.closePath(); c.fillStyle = front ? '#312e81' : s.col; c.fill()
+      // Crisp facet edges and a glint near the tip.
+      c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 0.9; c.lineJoin = 'round'
+      c.beginPath(); c.moveTo(0, top); c.lineTo(wl, 0); c.lineTo(0, bot); c.lineTo(-wr, 0); c.closePath(); c.moveTo(0, top); c.lineTo(0, bot); c.stroke()
+      c.fillStyle = 'rgba(255,255,255,.85)'
+      c.beginPath(); c.moveTo(0, top + 1.5); c.lineTo(wl * 0.45, top * 0.45); c.lineTo(0, top * 0.35); c.closePath(); c.fill()
+      c.restore()
+    }
   }
 
   // ---------------------------------------------------------------- drawing
@@ -923,12 +1178,7 @@ export class ZadEngine {
 
     // Crown shards
     ctx.save(); ctx.translate(backX * 0.7, backY * 0.7)
-    const shards = [
-      { x: -34, y: -42, w: 9, h: 22, rot: -0.38, col: '#a855f7' },
-      { x: -14, y: -56, w: 8, h: 24, rot: -0.14, col: '#38bdf8' },
-      { x: 14, y: -56, w: 8, h: 24, rot: 0.14, col: '#e879f9' },
-      { x: 34, y: -42, w: 9, h: 22, rot: 0.38, col: '#818cf8' },
-    ]
+    const shards = SHARDS
     const orbit = expr === 'thinking' ? t * 2.2 : 0
     shards.forEach((s, i) => {
       const bob = Math.sin(t * (expr === 'sleep' ? 1.1 : 3.4) + i * 1.1) * 3.5
@@ -938,11 +1188,16 @@ export class ZadEngine {
         const ang = Math.atan2(s.y, s.x) + orbit, rad = Math.hypot(s.x, s.y) * 1.08
         sx = Math.cos(ang) * rad; sy = Math.sin(ang) * rad * 0.55 - 30
       }
+      const cs = this.crownShard(i)
+      if (cs.scale < 0.02) return
       ctx.save()
-      ctx.translate(sx + gx * 6, sy + bob + gy * 4 + this.droop * 18)
-      ctx.rotate(s.rot + gx * 0.12 + this.spread * (i % 2 ? 2 : -2) + this.droop * (i < 2 ? -0.6 : 0.6) + (orbit ? orbit : 0))
+      ctx.translate(sx + gx * 6, sy + bob + gy * 4 + this.droop * 18 - cs.lift)
+      ctx.rotate(s.rot + gx * 0.12 + this.spread * (i % 2 ? 2 : -2) + this.droop * (i < 2 ? -0.6 : 0.6) + (orbit ? orbit : 0) + cs.turn)
+      ctx.scale(cs.scale, cs.scale)
       ctx.globalAlpha = Math.min(1, a * 1.4)
+      if (cs.glow) { ctx.shadowColor = s.col; ctx.shadowBlur = 16 * cs.glow }
       this.poly([[0, -s.h * 0.55], [s.w, 0], [0, s.h * 0.45]], s.col, 'rgba(255,255,255,.35)', 1)
+      ctx.shadowBlur = 0
       this.poly([[0, -s.h * 0.55], [0, s.h * 0.45], [-s.w, 0]], '#312e81')
       ctx.restore()
     })
@@ -1042,6 +1297,13 @@ export class ZadEngine {
 
   private drawFx(dt: number) {
     const c = this.fctx
+    // Nothing to show: leave the full-screen layer alone (clearing it every
+    // frame makes the browser repaint and re-upload the whole screen).
+    if (!this.beam && !this.shot && !this.particles.length) {
+      if (!this.fxClean) { c.clearRect(0, 0, innerWidth, innerHeight); this.fxClean = true }
+      return
+    }
+    this.fxClean = false
     c.clearRect(0, 0, innerWidth, innerHeight)
     if (this.beam && performance.now() < this.beam.until) {
       const r = this.beam.el.getBoundingClientRect()
@@ -1056,8 +1318,11 @@ export class ZadEngine {
       c.beginPath(); c.moveTo(ox, oy); c.lineTo(ex, r.top - 4); c.moveTo(ox, oy); c.lineTo(ex, r.bottom + 4); c.stroke()
       c.fillStyle = `rgba(255,255,255,${fade})`; c.beginPath(); c.arc(ox, oy, 3.5 * pulse, 0, Math.PI * 2); c.fill(); c.restore()
     } else if (this.beam) { this.beam = null; this.lookEl = null }
-    this.particles = this.particles.filter((p) => (p.life += dt) < p.max)
     const dark = document.documentElement.getAttribute('data-theme') === 'dark'
+    if (this.shot) this.drawShot(c, dark)
+    this.particles = this.particles.filter((p) => (p.life += dt) < p.max)
+    // Safety cap: on a slow or stalled page, never let effects pile up.
+    if (this.particles.length > 220) this.particles.splice(0, this.particles.length - 220)
     for (const p of this.particles) {
       const k = 1 - p.life / p.max
       p.x += p.vx * dt; p.y += p.vy * dt
@@ -1065,6 +1330,18 @@ export class ZadEngine {
         p.vy += 380 * dt; c.globalAlpha = k; c.fillStyle = p.col
         c.beginPath(); c.moveTo(p.x, p.y - p.size); c.lineTo(p.x + p.size * 0.6, p.y); c.lineTo(p.x, p.y + p.size); c.lineTo(p.x - p.size * 0.6, p.y); c.fill()
       } else if (p.kind === 'trail') { c.globalAlpha = k * 0.6; c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.size * k, 0, Math.PI * 2); c.fill() }
+      else if (p.kind === 'ring') {
+        c.globalAlpha = k * 0.9; c.strokeStyle = p.col; c.lineWidth = 2.5 * k + 0.5
+        c.beginPath(); c.arc(p.x, p.y, p.size + (1 - k) * 46, 0, Math.PI * 2); c.stroke()
+      } else if (p.kind === 'text') {
+        // Pops in, floats up and fades.
+        const pop = Math.min(1, p.life / 0.18), sc = 0.6 + 0.4 * easeOutBack(pop)
+        c.font = `800 ${p.size}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'
+        const half = c.measureText(p.text ?? '').width / 2 + 10 // keep the words on screen
+        c.save(); c.translate(clamp(p.x, half, innerWidth - half), Math.max(p.y, this.o.topOffset() + 16)); c.scale(sc, sc); c.globalAlpha = Math.min(1, k * 1.6)
+        c.lineWidth = 4; c.strokeStyle = dark ? 'rgba(9,13,18,.85)' : 'rgba(255,255,255,.9)'; c.strokeText(p.text ?? '', 0, 0)
+        c.fillStyle = p.col; c.fillText(p.text ?? '', 0, 0); c.restore()
+      }
       else { c.globalAlpha = k; c.fillStyle = dark ? '#c7d2fe' : '#4f46e5'; c.font = `600 ${12 + (1 - k) * 8}px system-ui`; c.fillText('z', p.x, p.y) }
     }
     c.globalAlpha = 1
