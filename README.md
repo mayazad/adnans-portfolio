@@ -1,11 +1,14 @@
 <div align="center">
 
-<img src=".github/preview.png" alt="Portfolio of Md Adnan Hossain Mayaz, with Zad, the site's AI guide" width="100%">
+<a href="https://adnans-portfolio-alpha.vercel.app"><img src=".github/preview.png" alt="Portfolio of Md Adnan Hossain Mayaz, with Zad, the site's AI guide" width="100%"></a>
 
 # Md Adnan Hossain Mayaz · Portfolio
 
 **Software and AI engineering portfolio with a built-in AI guide that answers only from the site's own content and cites its sources.**
 
+### [**Visit the live site →**](https://adnans-portfolio-alpha.vercel.app)
+
+[![Live site](https://img.shields.io/badge/Live-adnans--portfolio--alpha.vercel.app-000000?logo=vercel&logoColor=white)](https://adnans-portfolio-alpha.vercel.app)
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -159,16 +162,19 @@ proxy.ts               Keeps signed-out visitors out of /admin
 
 ## Deployment
 
-The site is built for [Vercel](https://vercel.com):
+The site is deployed on [Vercel](https://vercel.com) at **[adnans-portfolio-alpha.vercel.app](https://adnans-portfolio-alpha.vercel.app)**. Every push to `main` deploys to production automatically.
 
-1. Import the repository in Vercel.
-2. Add the environment variables above, including `NEXT_PUBLIC_SITE_URL` set to the production domain.
+To deploy your own copy:
+
+1. Import the repository in Vercel (the Next.js preset needs no changes).
+2. Add the environment variables above. `NEXT_PUBLIC_SITE_URL` is optional on Vercel: without it, the production `.vercel.app` address is used. Set it when you add a custom domain.
 3. Deploy. Content changes are then made in `/admin` and appear without a redeploy.
 
 ## Contact
 
 **Md Adnan Hossain Mayaz**, Software Engineering student (Data Science major), Daffodil International University
 
+- Website: [adnans-portfolio-alpha.vercel.app](https://adnans-portfolio-alpha.vercel.app)
 - Email: [mdadnanhossainmayaz@gmail.com](mailto:mdadnanhossainmayaz@gmail.com)
 - GitHub: [@mayazad](https://github.com/mayazad)
 
