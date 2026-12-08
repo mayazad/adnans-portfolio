@@ -28,7 +28,7 @@ function arrivalLine(pathname: string) {
       `${title}: Nice pick! I can show you the best part.`,
     ])
   }
-  if (pathname === '/cv') return pick(['CV: Everything on one page. Click me for the highlights.', 'CV: Printable, too. Or ask me to sum it up.'])
+  if (pathname === '/cv') return pick(['CV: His latest CV, straight from the PDF. Click me for the highlights.', 'CV: Want the short version? Ask me to sum it up.'])
   if (pathname === '/privacy') return 'Privacy: Short version: your questions are stored without your identity.'
   if (pathname === '/') return pick(['Back home! Where to next?', 'Home sweet home. Click me if you want a tour.'])
   return undefined

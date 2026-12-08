@@ -52,7 +52,7 @@ export function profileScope(c: SiteContent): Scope {
   lines.push('', '## Experience, awards and certificates')
   for (const e of c.experience) add(e.id, `${e.title} (${e.when}). ${e.detail}`)
   lines.push('', '## Contact')
-  add('contact.1', `Email is the quickest way to reach him: ${p.email}. ${p.reply_time} Location: ${p.location}.${p.github_url ? ` GitHub: ${p.github_url}.` : ''}${p.linkedin_url ? ` LinkedIn: ${p.linkedin_url}.` : ''} His CV can be downloaded as a PDF, and a web version is at /cv.`)
+  add('contact.1', `Email is the quickest way to reach him: ${p.email}. ${p.reply_time} Location: ${p.location}.${p.github_url ? ` GitHub: ${p.github_url}.` : ''}${p.linkedin_url ? ` LinkedIn: ${p.linkedin_url}.` : ''} His CV can be downloaded as a PDF, or read on the CV page (/cv).`)
 
   const pages = c.projects.filter((x) => x.has_page)
   const allowedActions: GuideAction[] = [

@@ -1,52 +1,26 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Bold } from '@/components/site/Bold'
-import { PrintButton } from '@/components/site/PrintButton'
+import { PdfCv } from '@/components/site/PdfCv'
 import { getContent } from '@/lib/content'
 
-export const metadata: Metadata = { title: 'CV' }
+export const metadata: Metadata = { title: 'CV', description: 'The CV of Md Adnan Hossain Mayaz (PDF).' }
 
+// The CV page shows the CV PDF itself: the same file as every "Download CV"
+// button, so it changes the moment a new one is uploaded in admin.
 export default async function CvPage() {
-  const { profile, projects, skills, education, experience } = await getContent()
+  const { profile } = await getContent()
+  const local = profile.cv_url.startsWith('/')
   return (
     <div className="wrap cv" data-ctx="CV">
-      <div className="cv-actions">
-        <a className="btn btn-primary" href={profile.cv_url} download={profile.cv_url.startsWith('/') ? 'Md-Adnan-Hossain-Mayaz-CV.pdf' : undefined} target="_blank" rel="noopener noreferrer">Download PDF</a>
-        <PrintButton />
-        <Link href="/">Back to site</Link>
-      </div>
-      <div className="panel cv-sheet">
-        <h1>{profile.full_name}</h1>
-        <p style={{ margin: '6px 0 0' }}>{profile.positioning}</p>
-        <div className="contact-line">
-          <span>{profile.email}</span>
-          <span>{profile.location}</span>
-          {profile.github_url && <span>{profile.github_url.replace(/^https?:\/\//, '')}</span>}
-          {profile.linkedin_url && <span>{profile.linkedin_url.replace(/^https?:\/\//, '')}</span>}
+      <header className="cv-head">
+        <h1>CV</h1>
+        <div className="cv-actions">
+          <a className="btn btn-primary" href={profile.cv_url} download={local ? 'Md-Adnan-Hossain-Mayaz-CV.pdf' : undefined} target="_blank" rel="noopener noreferrer">Download PDF</a>
+          <a className="btn btn-outline" href={profile.cv_url} target="_blank" rel="noopener noreferrer">Open in new tab</a>
+          <Link href="/">Back to site</Link>
         </div>
-
-        <h2>Projects</h2>
-        {projects.map((p) => (
-          <div className="item" key={p.slug}>
-            <strong>{p.title}</strong>
-            <span className="when">{p.year}</span>
-            <p>{p.what}. <Bold text={p.outcome} />.</p>
-          </div>
-        ))}
-
-        {education.length > 0 && <h2>Education</h2>}
-        {education.map((e) => (
-          <div className="item" key={e.id}><strong>{e.title}</strong><span className="when">{e.when}</span>{e.detail && <p>{e.detail}</p>}</div>
-        ))}
-
-        {experience.length > 0 && <h2>Experience and awards</h2>}
-        {experience.map((e) => (
-          <div className="item" key={e.id}><strong>{e.title}</strong><span className="when">{e.when}</span>{e.detail && <p>{e.detail}</p>}</div>
-        ))}
-
-        <h2>Skills</h2>
-        <p>{skills.flatMap((g) => g.skills.map((s) => s.name)).join(', ')}</p>
-      </div>
+      </header>
+      <PdfCv url={profile.cv_url} title={`CV of ${profile.full_name}`} />
     </div>
   )
 }

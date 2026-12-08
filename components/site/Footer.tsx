@@ -44,7 +44,7 @@ export function Footer({ content }: { content: SiteContent }) {
         <nav className="footer-col" aria-label="Footer: site">
           <h2>Site</h2>
           <a href={content.profile.cv_url} target="_blank" rel="noopener noreferrer">Download CV (PDF)</a>
-          <Link href="/cv">CV on the web</Link>
+          <Link href="/cv">View CV</Link>
           <Link href="/privacy">Privacy</Link>
         </nav>
       </div>
