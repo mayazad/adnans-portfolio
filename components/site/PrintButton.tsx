@@ -2,7 +2,7 @@
 
 export function PrintButton() {
   return (
-    <button className="btn btn-primary" type="button" onClick={() => window.print()}>
+    <button className="btn btn-outline" type="button" onClick={() => window.print()}>
       Print or save as PDF
     </button>
   )

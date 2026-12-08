@@ -166,6 +166,12 @@ footer.site-footer { background: color-mix(in srgb, var(--brand) 78%, #000); col
 .footer-bottom .to-top:hover { text-decoration: underline; }
 .contact-band + * { margin-top: 0; }
 @media (max-width: 860px) { .footer-grid { grid-template-columns: 1fr 1fr; } .footer-brand { grid-column: 1 / -1; } }
+/* Touch screens: give small text links a finger-sized tap area without moving anything. */
+@media (pointer: coarse) {
+  .site-header nav a:not(.btn), .theme-toggle, .hero .cta a.plain, .work .live, .contact-band .socials a, .footer-col a, .footer-bottom .to-top, .cv-actions > a:not(.btn) { position: relative; }
+  .site-header nav a:not(.btn)::before, .theme-toggle::before, .hero .cta a.plain::before, .work .live::before, .contact-band .socials a::before, .footer-col a::before, .footer-bottom .to-top::before, .cv-actions > a:not(.btn)::before { content: ""; position: absolute; inset: -10px -6px; }
+  .footer-col a::before { inset: -5px -6px; } /* stacked links: don't overlap the next one */
+}
 @media (max-width: 520px) { .footer-grid { grid-template-columns: 1fr 1fr; gap: 28px 20px; } .footer-bottom { flex-direction: column; } .footer-bottom .to-top { margin-left: 0; } }
 
 /* =========================================================
@@ -324,7 +330,7 @@ svg.arch marker path { fill: var(--ink-2); }
 /* =========================================================
    CV
    ========================================================= */
-.cv { max-width: 780px; padding: 32px 0 0; }
+.cv { max-width: 780px; padding-top: 32px; }
 .cv-sheet { padding: 40px; }
 .cv h1 { font-size: 2rem; }
 .cv h2 { font-size: 1.05rem; margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--brand); }
@@ -333,7 +339,7 @@ svg.arch marker path { fill: var(--ink-2); }
 .cv .item { display: grid; grid-template-columns: 1fr auto; gap: 0 20px; margin-bottom: 10px; }
 .cv .item .when { color: var(--ink-2); }
 .cv .item p { grid-column: 1 / -1; margin: 2px 0 0; color: var(--ink-2); font-size: 0.95rem; }
-.cv-actions { display: flex; gap: 20px; align-items: center; margin-bottom: 20px; }
+.cv-actions { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 20px; }
 @media (max-width: 640px) { .cv-sheet { padding: 22px; } }
 
 /* =========================================================
