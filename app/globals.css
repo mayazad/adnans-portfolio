@@ -317,7 +317,7 @@ svg.arch marker path { fill: var(--ink-2); }
 .figcap { color: var(--ink-2); font-size: 0.88rem; }
 .diagram-actions { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
 /* End of a case study: a slim row of quick questions for the guide. */
-.ask-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.ask-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 48px 0 clamp(56px, 9vw, 88px); padding-top: 18px; border-top: 1px solid var(--rule); }
 .ask-chips-label { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; color: var(--ink-2); margin-right: 2px; }
 .ask-chips-label .gem { width: 9px; height: 9px; transform: rotate(45deg); border-radius: 2px; background: linear-gradient(135deg, #38bdf8, #c084fc, #f472b6); }
 .ask-chip { font: inherit; font-size: 0.88rem; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; transition: border-color 0.15s, transform 0.15s, background 0.15s; }
