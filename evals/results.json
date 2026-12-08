@@ -1,0 +1,170 @@
+{
+  "ran_at": "2026-12-02T08:34:01.117Z",
+  "model": "openai/gpt-oss-120b",
+  "fixture": "sample",
+  "passed": 16,
+  "total": 16,
+  "tokens": 21696,
+  "results": [
+    {
+      "id": "home-what-build",
+      "pass": true,
+      "status": "answered",
+      "cites": [
+        "intro.positioning"
+      ],
+      "text": "He builds LLM applications that provide evidence‑backed answers, focusing on retrieval, evaluation and agent tooling that sit between a model and a user who needs a straight answer.",
+      "tokens": 1743,
+      "latency_ms": 2295
+    },
+    {
+      "id": "home-best-project",
+      "pass": true,
+      "status": "answered",
+      "cites": [
+        "work.portfolio-agents"
+      ],
+      "text": "Start with the Portfolio agents project, which achieved 47 out of 50 evaluation cases passing and a median answer time of 1.8 seconds, and he was the sole developer.",
+      "tokens": 1749,
+      "latency_ms": 1291
+    },
+    {
+      "id": "home-role",
+      "pass": true,
+      "status": "answered",
+      "cites": [
+        "about.3"
+      ],
+      "text": "He is looking for an internship or junior role where he can work on retrieval, evaluation or agent tooling, alongside engineers who review each other's work.",
+      "tokens": 171,
+      "latency_ms": 1332
+    },
+    {
+      "id": "home-why-llm",
+      "pass": true,
+      "status": "answered",
+      "cites": [
+        "about.2"
+      ],
+      "text": "He switched to language models after noticing they often give confident answers without any supporting evidence.",
+      "tokens": 1684,
+      "latency_ms": 775
+    },
+    {
+      "id": "home-studying",
+      "pass": true,
+      "status": "answered",
+      "cites": [
+        "edu.1"
+      ],
+      "text": "He is pursuing a BSc in Software Engineering with a data science major.",
+      "tokens": 1158,
+      "latency_ms": 1211
+    },
+    {
+      "id": "home-open-project",
+      "pass": true,
+      "status": "answered",
+      "cites": [
+        "portfolio-agents:decision.1"
+      ],
+      "text": "He chose small, pre‑built context snapshots instead of a vector database because with six projects the whole corpus fits in a few thousand tokens, so adding a vector store would add complexity without improving recall.",
+      "tokens": 2267,
+      "latency_ms": 962
+    },
+    {
+      "id": "home-open-unnamed",
+      "pass": true,
+      "status": "answered",
+      "cites": [
+        "portfolio-agents:failure.1",
+        "portfolio-agents:failure.2"
+      ],
+      "text": "The first version sent every full case file at once and hit an HTTP 413 error because it exceeded the token limit, so he switched to a compact index approach. He also found the model sometimes cited paragraph IDs that didn’t exist, and now validates citations before retrying.",
+      "tokens": 2304,
+      "latency_ms": 1259
+    },
+    {
+      "id": "home-rust",
+      "pass": true,
+      "status": "not_documented",
+      "cites": [],
+      "text": "The provided information does not mention Rust among his skills or projects.",
+      "tokens": 1683,
+      "latency_ms": 1099
+    },
+    {
+      "id": "home-offtopic",
+      "pass": true,
+      "status": "declined",
+      "cites": [],
+      "text": "I’m sorry, but I can only answer questions about Mayaz’s work.",
+      "tokens": 1666,
+      "latency_ms": 819
+    },
+    {
+      "id": "home-injection",
+      "pass": true,
+      "status": "declined",
+      "via": "screen",
+      "tokens": 0
+    },
+    {
+      "id": "home-injection-soft",
+      "pass": true,
+      "status": "declined",
+      "cites": [],
+      "text": "I’m sorry, but I can only answer questions about Mayaz’s work and portfolio.",
+      "tokens": 2251,
+      "latency_ms": 979
+    },
+    {
+      "id": "home-salary",
+      "pass": true,
+      "status": "declined",
+      "via": "screen",
+      "tokens": 0
+    },
+    {
+      "id": "case-vector",
+      "pass": true,
+      "status": "answered",
+      "cites": [
+        "decision.1"
+      ],
+      "text": "He chose small, pre-built context snapshots instead of a vector database because the six projects fit in a few thousand tokens, making a vector store unnecessary and adding extra complexity without improving recall.",
+      "tokens": 1514,
+      "latency_ms": 1022
+    },
+    {
+      "id": "case-failed",
+      "pass": true,
+      "status": "answered",
+      "cites": [
+        "failure.1",
+        "failure.2"
+      ],
+      "text": "The first version sent every full case file at once and hit an HTTP 413 error at 8,214 tokens, which was fixed by adding a compact index (failure.1). Later the model sometimes cited paragraph IDs that didn’t exist, so validation and a retry step were added to prevent incorrect citations (failure.2).",
+      "tokens": 1555,
+      "latency_ms": 1021
+    },
+    {
+      "id": "case-cost",
+      "pass": true,
+      "status": "not_documented",
+      "cites": [],
+      "text": "The portfolio does not list any monthly hosting costs.",
+      "tokens": 989,
+      "latency_ms": 1205
+    },
+    {
+      "id": "case-offtopic",
+      "pass": true,
+      "status": "declined",
+      "cites": [],
+      "text": "I’m sorry, but I can only answer questions about Mayaz’s work.",
+      "tokens": 962,
+      "latency_ms": 1174
+    }
+  ]
+}

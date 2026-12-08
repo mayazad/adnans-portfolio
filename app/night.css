@@ -1,0 +1,170 @@
+/* =========================================================
+   Night lab style. Applies when <html data-style="night">.
+   The Legacy style is everything in globals.css without this.
+   Dark-first; the light theme is a "day lab" variant.
+   ========================================================= */
+
+:root[data-style="night"] {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --tint: #eef1f5;
+  --ink: #0f1720;
+  --ink-2: #4b5969;
+  --rule: #dde3ea;
+  --grid: rgba(15, 23, 32, 0.045);
+  --glow: transparent;
+  --radius: 14px;
+}
+:root[data-style="night"][data-theme="dark"] {
+  --bg: #090d12;
+  --surface: #0f151c;
+  --tint: #0c1218;
+  --ink: #e6edf3;
+  --ink-2: #93a4b6;
+  --rule: #1d2833;
+  --grid: rgba(255, 255, 255, 0.035);
+  --glow: color-mix(in srgb, var(--accent) 22%, transparent);
+  --hl: rgba(255, 210, 90, 0.24);
+}
+
+:root[data-style="night"] body {
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 44px 44px;
+  background-attachment: fixed;
+}
+:root[data-style="night"] h1,
+:root[data-style="night"] h2 { font-weight: 650; letter-spacing: -0.025em; }
+:root[data-style="night"] .mono-label { font-family: var(--mono); font-size: 0.78rem; color: var(--ink-2); letter-spacing: 0; }
+
+/* Header: translucent bar over the grid */
+:root[data-style="night"] .site-header { background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(140%) blur(10px); border-bottom-color: var(--rule); }
+:root[data-style="night"] .site-header nav a { color: var(--ink-2); }
+:root[data-style="night"] .site-header nav a:hover { color: var(--ink); }
+:root[data-style="night"] .btn-primary,
+:root[data-style="night"] .site-header nav a.btn-primary { background: var(--accent); color: #071014; }
+:root[data-style="night"] .btn-primary:hover { filter: brightness(1.08); }
+:root[data-style="night"] .theme-toggle { color: var(--ink-2); border-color: var(--rule); }
+
+/* Hero: on the grid, no colour band */
+:root[data-style="night"] .hero { background: transparent; color: var(--ink); padding: 88px 0 72px; }
+:root[data-style="night"] .hero .wrap { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr); gap: 64px; }
+:root[data-style="night"] .hero h1 { font-size: clamp(2.6rem, 6vw, 4.4rem); line-height: 1.02; }
+:root[data-style="night"] .hero .lede { color: var(--ink); font-size: clamp(1.2rem, 2.2vw, 1.4rem); max-width: 34ch; }
+:root[data-style="night"] .hero .open { color: var(--ink-2); }
+:root[data-style="night"] .hero .cta a.plain { color: var(--ink-2); }
+:root[data-style="night"] .hero .cta a.plain:hover { color: var(--ink); }
+:root[data-style="night"] .hero .btn-light { background: var(--accent); color: #071014; }
+:root[data-style="night"] .hero .btn-ghost-light { color: var(--ink); border-color: var(--rule); }
+:root[data-style="night"] .hero .btn-ghost-light:hover { border-color: var(--ink-2); }
+:root[data-style="night"] .hero .currently { color: var(--ink-2); }
+:root[data-style="night"] .hero .currently strong { color: var(--ink); }
+.status-pill { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--ink-2); border: 1px solid var(--rule); background: var(--surface); border-radius: 999px; padding: 4px 12px 4px 10px; margin-bottom: 22px; }
+.status-pill i { width: 8px; height: 8px; border-radius: 50%; background: #3ecf8e; box-shadow: 0 0 0 0 rgba(62, 207, 142, 0.5); animation: pulse 2.4s ease-out infinite; }
+:root:not([data-style="night"]) .status-pill { display: none; }
+
+/* "Ask Zad" card in the hero */
+.ask-card { background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 22px; box-shadow: 0 30px 80px -40px var(--glow); position: relative; overflow: hidden; }
+.ask-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; background: linear-gradient(90deg, #38bdf8, #c084fc, #f472b6); opacity: 0.85; }
+.ask-card h2 { font-size: 1.25rem; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+.ask-card h2 .gem { width: 12px; height: 12px; transform: rotate(45deg); border-radius: 2px; background: linear-gradient(135deg, #38bdf8, #c084fc, #f472b6); }
+.ask-card p { color: var(--ink-2); margin: 0 0 16px; font-size: 0.97rem; }
+.ask-card .qs { display: grid; gap: 8px; }
+.ask-card .qs button { font: inherit; font-size: 0.95rem; text-align: left; background: var(--tint); color: var(--ink); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 14px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; transition: border-color 0.15s, transform 0.15s; }
+.ask-card .qs button:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--rule)); transform: translateX(2px); }
+.ask-card .qs button span { color: var(--ink-2); }
+.ask-card ul { list-style: none; margin: 16px 0 0; padding: 14px 0 0; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.82rem; color: var(--ink-2); font-family: var(--mono); }
+.ask-card li::before { content: "✓ "; color: var(--accent); }
+
+/* Sections */
+:root[data-style="night"] section.block { padding-top: 96px; }
+:root[data-style="night"] section.block.tinted { background: transparent; margin-top: 0; padding-bottom: 0; }
+:root[data-style="night"] section.block.tinted + section.block { padding-top: 96px; }
+:root[data-style="night"] .sec-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); padding-bottom: 16px; margin-bottom: 28px; }
+:root[data-style="night"] .sec-head h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); }
+:root[data-style="night"] .panel { border-radius: var(--radius); }
+
+/* Work: table with mono metrics */
+:root[data-style="night"] .work th { background: transparent; font-family: var(--mono); font-weight: 500; font-size: 0.76rem; color: var(--ink-2); }
+:root[data-style="night"] .work td { font-size: 0.98rem; }
+:root[data-style="night"] .work .outcome { font-family: var(--mono); font-size: 0.86rem; color: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
+:root[data-style="night"] .work .outcome strong { color: inherit; font-weight: 600; }
+:root[data-style="night"] .work .year { font-family: var(--mono); font-size: 0.86rem; }
+:root[data-style="night"] .work .chip { font-family: var(--mono); font-size: 0.72rem; border-radius: 6px; background: transparent; }
+:root[data-style="night"] .work tbody tr.linked:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+:root[data-style="night"] .work .name a { color: var(--ink); }
+:root[data-style="night"] .work .live { display: inline-block; margin-left: 8px; font-size: 0.78rem; font-weight: 500; }
+
+/* About */
+:root[data-style="night"] .photo { border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2); }
+:root[data-style="night"] .photo .initial { color: var(--rule); }
+:root[data-style="night"] .inline-ask { background: var(--surface); }
+
+/* Skills and timeline */
+:root[data-style="night"] .skill-grid .panel { background: var(--surface); }
+:root[data-style="night"] .chip { font-family: var(--mono); font-size: 0.74rem; border-radius: 6px; }
+:root[data-style="night"] .timeline .when { font-family: var(--mono); font-size: 0.78rem; }
+
+/* Contact: a panel instead of a colour band */
+:root[data-style="night"] .contact-band { background: transparent; color: var(--ink); padding: 96px 0 88px; margin-top: 0; }
+:root[data-style="night"] .contact-band .wrap { border: 1px solid var(--rule); border-radius: 22px; background: var(--surface); padding: 40px; box-shadow: 0 40px 100px -60px var(--glow); }
+:root[data-style="night"] .contact-band h2 { color: var(--ink); font-size: clamp(1.8rem, 3.4vw, 2.4rem); }
+:root[data-style="night"] .contact-band p { color: var(--ink-2); }
+:root[data-style="night"] .contact-band .big-mail { color: var(--ink); }
+:root[data-style="night"] .contact-band .socials a { color: var(--link); }
+:root[data-style="night"] .contact-band form { background: var(--tint); }
+@media (max-width: 640px) { :root[data-style="night"] .contact-band .wrap { padding: 22px; margin: 0 12px; } }
+
+/* Footer */
+:root[data-style="night"] footer.site-footer { background: color-mix(in srgb, var(--bg) 70%, #000); color: var(--ink); border-top: 1px solid var(--rule); }
+:root[data-style="night"][data-theme="light"] footer.site-footer { background: #0f1720; --on-brand: #fff; --on-brand-2: #a9b6c4; }
+:root[data-style="night"][data-theme="dark"] footer.site-footer { --on-brand: #e6edf3; --on-brand-2: #8796a8; }
+
+/* Case study */
+:root[data-style="night"] .case-hero { background: transparent; border-bottom: 1px solid var(--rule); }
+:root[data-style="night"] .tiles .big { font-family: var(--mono); font-weight: 500; }
+:root[data-style="night"] .seg button[aria-pressed="true"] { background: var(--accent); color: #071014; }
+
+/* Guide panel (shared by Zad and Legacy) */
+:root[data-style="night"] .guide-head { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--rule); }
+:root[data-style="night"] .guide-head h2, :root[data-style="night"] .guide-head .close { color: var(--ink); }
+:root[data-style="night"] .guide-head .ctx { color: var(--ink-2); }
+:root[data-style="night"] .msg.me { background: var(--accent); color: #071014; }
+:root[data-style="night"] .mini-btn.primary { background: var(--accent); border-color: var(--accent); color: #071014; }
+
+/* Phones and tablets: night overrides outrank the base breakpoints, so restate them here. */
+@media (max-width: 880px) {
+  :root[data-style="night"] .hero { padding: 40px 0 52px; }
+  :root[data-style="night"] .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  :root[data-style="night"] .hero .lede { max-width: none; }
+  :root[data-style="night"] .contact-band { padding: 64px 0 56px; }
+}
+@media (max-width: 520px) {
+  :root[data-style="night"] .hero h1 { font-size: 2.45rem; }
+  .ask-card { padding: 20px; }
+  .ask-card ul { gap: 4px 14px; }
+}
+
+/* =========================================================
+   Home "Ask Zad" card as Zad's speech bubble
+   ========================================================= */
+/* The tail sticks out above the card, so no clipping; the gradient edge moves into the background. */
+.zad-card { overflow: visible; background: linear-gradient(90deg, #38bdf8, #c084fc, #f472b6) top / 100% 2px no-repeat, var(--surface); transition: border-color 0.4s, box-shadow 0.4s; }
+.zad-card::before { display: none; }
+.zad-card::after { content: ""; position: absolute; top: -8px; right: 44px; width: 15px; height: 15px; background: var(--surface); border-left: 1.5px solid #e98ad8; border-top: 1.5px solid #e98ad8; border-radius: 3px 0 0 0; transform: rotate(45deg) scale(0); transition: transform 0.34s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.zad-card.perched { border-color: color-mix(in srgb, #c084fc 45%, var(--rule)); box-shadow: 0 30px 80px -40px var(--glow), 0 0 0 4px color-mix(in srgb, #c084fc 10%, transparent); }
+.zad-card.perched::after { transform: rotate(45deg) scale(1); }
+.zad-card .zc-intro { margin: 0 0 16px; }
+.zad-card .zc-rest { visibility: hidden; }
+.zc-foot { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); font-family: var(--mono); font-size: 0.78rem; color: var(--ink-2); }
+
+/* First visit: hidden until it plays (set before paint), shown anyway after 6 s if scripts fail. */
+:root[data-zad-intro] .zad-card:not(.playing) .zc-anim { opacity: 0; animation: zcReveal 0.4s 6s forwards; }
+@keyframes zcReveal { to { opacity: 1; } }
+/* Typing: a caret at the typed edge; the rest keeps its space so nothing moves. */
+.zad-card.playing:not(.popped) .zc-rest::before { content: ""; visibility: visible; display: inline-block; width: 2px; height: 1em; margin-right: -2px; vertical-align: -2px; border-radius: 1px; background: #c084fc; animation: zadPulse 0.6s infinite; }
+.zad-card.playing:not(.popped) .qs .zc-anim, .zad-card.playing:not(.popped) .zc-foot { opacity: 0; }
+.zad-card.popped .qs .zc-anim { animation: zcPop 0.42s cubic-bezier(0.2, 1.5, 0.4, 1) calc(var(--i, 0) * 120ms) backwards; }
+.zad-card.popped .zc-foot { animation: zcPop 0.4s 0.4s backwards; }
+@keyframes zcPop { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .zad-card::after { transition: none; } .zad-card.popped .zc-anim { animation: none; } }
