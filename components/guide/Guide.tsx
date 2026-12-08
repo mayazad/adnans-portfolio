@@ -10,10 +10,11 @@ import { GUIDE_EVENT, type GuideEventDetail } from './GuideButton'
 import { CARD_QUESTIONS, MORE_QUESTIONS } from './questions'
 import type { Motion, Talk } from './zad/engine'
 import { Zad, zad } from './zad/Zad'
+import type { GameId } from './zad/ZadGame'
 
-// Prism Duel loads only when a visitor chooses to play.
+// The games load only when a visitor chooses to play.
 const ZadGame = dynamic(() => import('./zad/ZadGame'), { ssr: false })
-/** Any button on the site can start a game by dispatching this event. */
+/** Any button on the site can start a game by dispatching this event (detail: { game: 'duel' | 'ttt' }). */
 export const PLAY_EVENT = 'zad:play'
 
 type Msg = {
@@ -171,7 +172,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   const [nudge, setNudge] = useState<{ text: string; yes: string; onYes: () => void } | null>(null)
   const [mode, setMode] = useState<GuideReply['mode'] | null>(null)
   const [status, setStatus] = useState<'idle' | 'listening' | 'thinking' | 'talking' | 'guiding'>('idle')
-  const [playing, setPlaying] = useState(false)
+  const [playing, setPlaying] = useState<GameId | null>(null)
 
   const idRef = useRef(0)
   const threadRef = useRef<HTMLDivElement>(null)
@@ -230,7 +231,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   if (prevPath !== pathname) {
     setPrevPath(pathname)
     setTourStep(-1)
-    setPlaying(false) // leaving the page (for example with Back) ends a game
+    setPlaying(null) // leaving the page (for example with Back) ends a game
     setCtx(where.page === 'cv' ? 'CV' : where.page === 'case' ? 'Overview' : 'Introduction')
   }
 
@@ -322,12 +323,12 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
     fabRef.current?.focus()
   }, [endTour])
 
-  // Prism Duel: close the chat and start a game (Zad only).
-  const startGame = useCallback(() => {
+  // Games with Zad: close the chat and start one (Zad only).
+  const startGame = useCallback((game: GameId = 'duel') => {
     if (!isZad || !zad.current) return
     setOpen(false); setCompact(false); endTour(true); setNudge(null)
     whisperAction.current = null
-    setPlaying(true)
+    setPlaying(game)
   }, [isZad, endTour])
 
   const goTourStep = useCallback(
@@ -361,7 +362,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   const runAction = useCallback(
     (a: GuideAction) => {
       if (a.kind === 'tour') return startTour()
-      if (a.kind === 'game') return startGame()
+      if (a.kind === 'game') return startGame(a.target === 'ttt' ? 'ttt' : 'duel')
       if (a.kind === 'link') { window.open(a.target, '_blank', 'noopener,noreferrer'); return }
       if (a.kind === 'href') return router.push(a.target)
       if (where.page !== 'home') return router.push('/#' + a.target)
@@ -449,7 +450,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
   // after landing a target-practice hit (rationed like any other line).
   useEffect(() => {
     if (!isZad) return
-    const onPlay = () => startGame()
+    const onPlay = (e: Event) => startGame((e as CustomEvent<{ game?: GameId }>).detail?.game === 'ttt' ? 'ttt' : 'duel')
     let clear = 0
     const onPractice = (e: Event) => {
       if (!(e as CustomEvent<{ hit: boolean }>).detail?.hit || open || playing) return
@@ -457,9 +458,10 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
       window.setTimeout(() => {
         if (!zad.current?.chime('Think you can beat me? Prism Duel: three prisms each. Click me to play.', 9000)) return
         try { sessionStorage.setItem('zad-duel-invite', '1') } catch {}
-        whisperAction.current = startGame
+        const accept = () => startGame('duel')
+        whisperAction.current = accept
         // The invite only stands while its bubble is up.
-        clear = window.setTimeout(() => { if (whisperAction.current === startGame) whisperAction.current = null }, 10000)
+        clear = window.setTimeout(() => { if (whisperAction.current === accept) whisperAction.current = null }, 10000)
       }, 1800)
     }
     window.addEventListener(PLAY_EVENT, onPlay)
@@ -535,7 +537,7 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
 
   return (
     <>
-    {isZad && playing && <ZadGame onExit={() => setPlaying(false)} />}
+    {isZad && playing && <ZadGame game={playing} onExit={() => setPlaying(null)} onSwitch={setPlaying} />}
     {isZad && (
       <Zad
         motion={motion}
@@ -646,9 +648,11 @@ export function Guide({ character = 'legacy', motion = 'calm', talk = 'balanced'
               <button key={ctx + q} type="button" style={{ animationDelay: i * 70 + 'ms' }} onClick={() => ask(q)} disabled={busy}>{q}</button>
             ))}
             {isZad && (
-              <button type="button" className="play-chip" onClick={startGame} disabled={busy}>
-                <i aria-hidden="true" />Play Prism Duel with Zad
-              </button>
+              <span className="play-chips">
+                <span className="play-label">Play with Zad:</span>
+                <button type="button" className="play-chip" onClick={() => startGame('duel')} disabled={busy}><i aria-hidden="true" />Prism Duel</button>
+                <button type="button" className="play-chip" onClick={() => startGame('ttt')} disabled={busy}><i aria-hidden="true" />Tic-tac-toe</button>
+              </span>
             )}
           </div>
           <form className="composer" onSubmit={submit}>

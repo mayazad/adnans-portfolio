@@ -39,7 +39,8 @@ export async function POST(request: Request) {
 
   if (s.kind === 'game') {
     log({ visitor, page, project, question: q, status: 'answered' })
-    return Response.json({ ...reply('answered', "Always! Let's play Prism Duel: we each fire three prisms at a moving board, I go first, and the higher score wins."), actions: [{ label: 'Play Prism Duel', kind: 'game', target: 'duel', primary: true }] })
+    if (s.game === 'ttt') return Response.json({ ...reply('answered', "Tic-tac-toe? You're on! You're the gold rings, I'm the prisms, and you go first."), actions: [{ label: 'Play tic-tac-toe', kind: 'game', target: 'ttt', primary: true }] })
+    return Response.json({ ...reply('answered', 'Always! Pick a game: Prism Duel, where we take turns firing prisms at a moving board, or tic-tac-toe.'), actions: [{ label: 'Play Prism Duel', kind: 'game', target: 'duel', primary: true }, { label: 'Play tic-tac-toe', kind: 'game', target: 'ttt' }] })
   }
 
   // 2. Scope for this page.

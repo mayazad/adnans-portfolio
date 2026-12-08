@@ -36,6 +36,23 @@ const GOLDS = ['#fbbf24', '#fde68a', '#f59e0b']
 const SQUASH = 0.42 // the board stands side-on, turned towards the shooters
 const RECORD_KEY = 'zad-duel'
 const LABEL: Record<Hit, string> = { bullseye: 'Bullseye!', ring: 'Nice!', outer: 'Clipped it', miss: 'Miss!' }
+const pick = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)]
+// What Zad says during a duel. Written lines, picked by what just happened.
+const LINES = {
+  start: ['Three prisms each. Try to keep up!', "My prisms against yours. Ready?", "I've been practising. Just so you know."],
+  zadBull: ['Did you see that?!', 'Bullseye! Too easy.', 'Prism perfect.'],
+  zadHit: ['Not bad, not bad.', 'Close enough to count!', 'Points are points.'],
+  zadMiss: ['The board moved. Definitely.', 'That was a warm-up shot.', "Oops. Pretend you didn't see that."],
+  youBull: ['Whoa! Lucky, or skilled?', 'Okay, that was impressive.', "Hey! That's my move!"],
+  youHit: ['Nice shot!', 'Good aim!', 'On the board!'],
+  youShort: ['Pull back further next time.', 'Almost! It needs more power.'],
+  youHigh: ['Too high! A bit less power.', 'Over the top! Try a flatter shot.'],
+  youLow: ['A little low. Aim higher.', 'Just under! Lift it a touch.'],
+  sudden: ['Sudden death! No pressure.', 'Tied! One shot each. Gulp.'],
+  zadWins: ['Good game! Rematch?', 'Victory! The crown stays with me.'],
+  youWin: ['You win! I demand a rematch.', 'Beaten fair and square. Well played!'],
+  draw: ['A draw! Great minds.', 'Perfectly matched. Again?'],
+}
 
 export function readRecord(): DuelRecord {
   try { return { played: 0, wins: 0, losses: 0, draws: 0, best: 0, ...JSON.parse(localStorage.getItem(RECORD_KEY) ?? '{}') } } catch { return { played: 0, wins: 0, losses: 0, draws: 0, best: 0 } }
@@ -93,6 +110,7 @@ export class PrismDuel {
     canvas.addEventListener('pointerup', this.up)
     canvas.addEventListener('pointercancel', this.cancel)
     window.addEventListener('resize', this.onResize)
+    window.visualViewport?.addEventListener('resize', this.onResize)
     this.raf = requestAnimationFrame(this.frame)
   }
 
@@ -102,6 +120,7 @@ export class PrismDuel {
     this.boardIn = performance.now(); this.roundStart = performance.now()
     this.set({ phase: 'intro', caption: '', announce: 'Prism Duel. Three prisms each, and Zad goes first.' })
     this.banner('Prism Duel', 'Three prisms each. Zad goes first.')
+    this.after(900, () => this.engine.gameSay(pick(LINES.start), 2400))
     this.after(1900, () => this.next())
   }
   rematch() {
@@ -122,6 +141,7 @@ export class PrismDuel {
     this.canvas.removeEventListener('pointerup', this.up)
     this.canvas.removeEventListener('pointercancel', this.cancel)
     window.removeEventListener('resize', this.onResize)
+    window.visualViewport?.removeEventListener('resize', this.onResize)
     this.engine.exitGame()
   }
 
@@ -133,7 +153,10 @@ export class PrismDuel {
   private onResize = () => { this.layout(); this.engine.setGameHome(this.zadHome) }
   private layout() {
     const dpr = Math.min(2, devicePixelRatio || 1)
-    this.W = innerWidth; this.H = innerHeight; this.small = this.W < 700
+    // The canvas fills exactly what is visible (on phones the browser's own
+    // toolbars can cover part of the full screen height).
+    const box = this.canvas.getBoundingClientRect()
+    this.W = box.width || innerWidth; this.H = box.height || innerHeight; this.small = this.W < 700
     this.canvas.width = Math.round(this.W * dpr); this.canvas.height = Math.round(this.H * dpr)
     this.c.setTransform(dpr, 0, 0, dpr, 0, 0)
     this.size = this.small ? 0.72 : 1
@@ -142,7 +165,8 @@ export class PrismDuel {
     this.maxPull = this.small ? 105 : 150
     this.boardHome = { x: this.W * (this.small ? 0.76 : 0.78), y: this.H * (this.small ? 0.4 : 0.42) }
     this.zadHome = { x: this.W * (this.small ? 0.2 : 0.17), y: this.H * (this.small ? 0.66 : 0.66) }
-    this.launcher = { x: this.W * (this.small ? 0.5 : 0.42), y: this.H * (this.small ? 0.84 : 0.8) }
+    // The slingshot sits comfortably above the bottom edge, clear of the browser's toolbar.
+    this.launcher = { x: this.W * (this.small ? 0.5 : 0.42), y: Math.max(this.H * 0.68, this.H - (this.small ? 118 : 140)) }
     // Full pull is about 40% more than a comfortable shot at the board needs.
     const T = 0.95, v = launchVelocity(this.launcher, this.boardHome, T, this.g)
     this.speedK = (Math.hypot(v.x, v.y) * 1.4) / this.maxPull
@@ -170,6 +194,7 @@ export class PrismDuel {
         const n = (i - regular) / 2 + 1
         this.set({ round, suddenDeath: true, left, of: 1, phase: 'between' })
         this.banner(n === 1 ? 'Sudden death!' : 'Still level!', n === MAX_SUDDEN_DEATH ? 'Last chance. One prism each.' : 'One prism each. Highest wins.')
+        if (n === 1) this.after(700, () => this.engine.gameSay(pick(LINES.sudden), 2200))
       } else {
         this.set({ round, phase: 'between' })
         this.banner(`Round ${round}`, round === SHOTS_EACH ? 'Last round. The board moves faster.' : 'The board moves a little more.')
@@ -227,7 +252,7 @@ export class PrismDuel {
   }
 
   /** A shot crossed the board (or missed it entirely). */
-  private resolve(p: Proj, offset: number | null) {
+  private resolve(p: Proj, offset: number | null, missedBy?: number) {
     p.resolved = true
     const { hit, points } = offset === null ? { hit: 'miss' as Hit, points: 0 } : scoreShot(offset, this.r)
     const b = this.board()
@@ -255,6 +280,13 @@ export class PrismDuel {
       ? (hit === 'bullseye' ? 'zad-bullseye' : hit === 'miss' ? 'zad-miss' : 'zad-hit')
       : (hit === 'bullseye' ? 'you-bullseye' : hit === 'miss' ? 'you-miss' : 'you-hit')
     this.engine.gameReact(react)
+    // Now and then Zad says something; after your misses, a useful tip.
+    let line: string | null = null
+    if (p.who === 'zad') line = hit === 'bullseye' ? (Math.random() < 0.7 ? pick(LINES.zadBull) : null) : hit === 'miss' ? (Math.random() < 0.7 ? pick(LINES.zadMiss) : null) : Math.random() < 0.3 ? pick(LINES.zadHit) : null
+    else if (hit === 'bullseye') line = Math.random() < 0.85 ? pick(LINES.youBull) : null
+    else if (hit === 'miss') line = pick(missedBy === undefined ? LINES.youShort : missedBy < 0 ? LINES.youHigh : LINES.youLow)
+    else line = Math.random() < 0.4 ? pick(LINES.youHit) : null
+    if (line) this.after(350, () => this.engine.gameSay(line!, 2300))
     this.after(1250, () => this.next())
   }
 
@@ -266,6 +298,7 @@ export class PrismDuel {
     this.engine.gameReact(winner === 'you' ? 'you-win' : winner === 'zad' ? 'zad-wins' : 'draw')
     this.engine.gameLook(null)
     if (winner === 'you') this.confetti()
+    this.after(500, () => this.engine.gameSay(pick(winner === 'you' ? LINES.youWin : winner === 'zad' ? LINES.zadWins : LINES.draw), 3000))
     const title = winner === 'you' ? 'You win!' : winner === 'zad' ? 'Zad wins!' : "It's a draw!"
     this.set({ phase: 'between', caption: '', announce: `${title} Final score: you ${this.scores.you}, Zad ${this.scores.zad}.` })
     this.after(1100, () => this.set({ phase: 'result', result: { winner, scores: { ...this.scores }, record, newBest } }))
@@ -374,7 +407,7 @@ export class PrismDuel {
           const yc = p.prev.y + (p.pos.y - p.prev.y) * f
           const off = yc - b.y
           if (Math.abs(off) <= this.r * RINGS.outer) { p.pos = { x: b.x, y: yc }; this.resolve(p, off) }
-          else this.resolve(p, null) // flew past above or below; keeps going
+          else this.resolve(p, null, off) // flew past above or below; keeps going
         } else if (p.pos.y > this.H + 80 || p.pos.x < -80 || p.pos.x > this.W + 80 || t > 3.5) this.resolve(p, null) // fell short or flew off
       }
       // Missed prisms fade once they leave the board behind.

@@ -331,9 +331,14 @@ export class ZadEngine {
     this.hideWhisper()
     this.setSeated(false)
     this.game = { home, used: [], charge: -1, chargeAt: 0, look: null }
+    this.o.whisper.classList.add('in-game')
     const fx = this.x, fy = this.y; this.tx = home.x; this.ty = home.y; this.startGlideFast(fx, fy)
     window.setTimeout(() => { if (!this.game) return; this.spinV = 11; this.spreadV = 6; this.setExpr('happy', 1200); this.emit(10) }, 700)
   }
+  /** Zad says something during a game: its usual bubble, without the Shoo and Ask buttons. */
+  gameSay(text: string, ms = 2600) { if (!this.game) return; this.say(text, ms, false, true) }
+  /** Thinking pose during a game (shards orbit the head), or back to normal. */
+  gameThink(on: boolean) { if (!this.game) return; if (on) { this.wake(true); this.expr = 'thinking'; this.exprUntil = 0; this.satBoost = 1 } else { this.satBoost = 0; if (this.expr === 'thinking') this.expr = 'idle' } }
   /** Move Zad's spot (window resized). */
   setGameHome(home: Pt) { if (this.game) this.game.home = home }
   /** End the game: the used shards grow back and Zad goes back to normal life. */
@@ -341,6 +346,7 @@ export class ZadEngine {
     if (!this.game) return
     const used = this.game.used
     this.game = null
+    this.hideWhisper(); this.o.whisper.classList.remove('in-game'); this.satBoost = 0; if (this.expr === 'thinking') this.expr = 'idle'
     if (used.length) this.regrow = { shards: used, t0: performance.now() + 300 }
     this.glance = null
     this.goDock()
@@ -396,8 +402,8 @@ export class ZadEngine {
       case 'your-turn': this.boopV += 4; this.tiltV -= 1.2; break
     }
   }
-  say(text: string, ms = 3800, keepSelection = false) {
-    if (this.game || this.anchor || this.asleep) return
+  say(text: string, ms = 3800, keepSelection = false, inGame = false) {
+    if ((this.game && !inGame) || this.anchor || this.asleep) return
     if (!keepSelection) this.selection = null
     this.lastWhisper = performance.now()
     this.ambientShown = false
