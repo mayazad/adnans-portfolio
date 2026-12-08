@@ -19,7 +19,13 @@ export function ThemeToggle() {
       className="theme-toggle"
       aria-label={'Switch to ' + next + ' theme'}
       onClick={() => {
-        document.documentElement.setAttribute('data-theme', next)
+        const root = document.documentElement
+        root.setAttribute('data-theme', next)
+        // "only light" stops forced dark modes (Samsung Internet) re-darkening the light theme.
+        root.style.colorScheme = next === 'dark' ? 'dark' : 'only light'
+        // Match the phone's address bar to the chosen theme, not the system one.
+        const bg = getComputedStyle(root).getPropertyValue('--bg').trim()
+        if (bg) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bg))
         try {
           localStorage.setItem('theme', next)
         } catch {

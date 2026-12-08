@@ -70,6 +70,8 @@
    Base
    ========================================================= */
 *, *::before, *::after { box-sizing: border-box; }
+/* The theme script also sets an inline "only light" (the CSS build strips "only"),
+   which opts the light theme out of browsers' forced dark modes. */
 html { -webkit-text-size-adjust: 100%; color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 17px; line-height: 1.6; }
